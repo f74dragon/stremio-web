@@ -78,6 +78,12 @@ Notes:
 
 ## Next Recommended Step
 
+December 8 planning is complete for a fixed upstream v6.2.0 catch-up. The user asked
+to plan now and execute later; do not start the integration until instructed.
+The detailed scope, source comparison, phase gates, recovery strategy, and future
+maintenance commands are in [the upstream update plan](CUSTOM_STREMIO_UPSTREAM_UPDATES.md#december-8-2026-v620-migration-plan).
+When started, first capture/retest alpha.4 and work on an isolated integration branch.
+
 Phase 5: use the installed personal app for live account/addon playback, movie/episode MPC-HC and second-client sync, plus ordinary close/tray/Quit and download interruption/resume acceptance. Phase 4 local signed updates and actual A-to-B/recovery checks pass. The app is only for the user's personal use: public distribution, publishing, publisher certificates, and release feeds are outside scope. Keep unattended installation disabled. Source maintenance remains a separate reviewed workflow.
 
 ## October 25: Windows Release Foundation (Phase 1)
@@ -104,6 +110,16 @@ Phase 5: use the installed personal app for live account/addon playback, movie/e
 - The push includes the completed playback/Core, UI/source-control, test-dependency, and Windows Phase 1 work. Local build output, temporary checkpoints, development TLS keys, and installed dependencies remain ignored.
 - Completed: implementation commit `5a78392c05bc655bcd212ba3bc6e83988068193d` was pushed to `origin/development`. `pnpm verify:release --require-clean` passes on the committed source. The earlier 50-suite / 390-test, lint, and production-build results remain the local validation baseline; remote CI results are not yet verified.
 - Fixed the Build workflow to install the backend's locked dependencies before its new integration test, use a frozen frontend lockfile, and run the clean-source release-foundation check. A normal source push does not create a Windows installer release; Phase 2 remains next.
+
+## December 8: Upstream v6.2.0 Catch-up Plan
+
+- Status: Planning completed; implementation deferred at the user's request. Only the tracker and upstream-maintenance document were edited. A fixed official release was fetched to an inspection ref without merging, changing dependencies, or installing anything.
+- Target: official `v6.2.0`, commit `a3ce992e32a6317be6e6cfb4269fe4dc108016b6`, against fork baseline `9d1025f5b2a245a3e14183d1a26a647d147ed3d0` / personal alpha.4. The comparison has 50 fork-only and 1,763 upstream-only commits, 946 upstream-changed paths from the shared ancestor, and 25 paths changed on both sides. These are inspection counts, not trial-merge conflict counts.
+- Reviewed: target Core `0.69.5`, video `0.3.0`, React Router `6.30.0`, pnpm `11.8.0`, replacement `Details` UI, upstream Downloads, and profile/PIN gating. The current custom Core is `0.58.0-custom.1`; a native external-player callback alone does not prove equivalence with the background MPC-HC sync contract.
+- Planned phases: capture/retest recovery baseline; integrate foundation/dependencies; verify/port Core and profile-safe playback; carry custom downloads into the new UI; verify applicable features/desktop capabilities/visual quality; add on-demand upstream check/comparison tooling; complete automated and attended acceptance, then build a signed personal update. Expected next desktop version is alpha.5 if still unused when execution starts.
+- Decisions: use upstream's new interface with focused custom adapters; one intentional Downloads flow; preserve alternate copies, debrid checks/cancel, batch selection, history, size badges, health/recovery, tray/quit preferences, and the personal update identity. Keep native-only and Supporter-dependent capabilities accurate. Prevent locked-profile Downloads bypass from exposing settings/destructive/account-sync actions, and prevent external progress crossing profiles.
+- Recovery/delivery: keep the installed app and real data undisturbed during development; use isolated fixtures and a disposable Windows environment for installed upgrade tests. Preserve source plus matching app/profile/store backups. No public distribution, binary uploads, automatic source merges, or unattended installation is planned.
+- Plan-only verification: target/source comparison and document links checked; no product tests or builds rerun because executable source was not changed. Detailed gates and unresolved technical questions are recorded in `CUSTOM_STREMIO_UPSTREAM_UPDATES.md`; execute only after the user starts the work.
 
 ## November 19: Download Recovery, Health, and Source Sizes
 

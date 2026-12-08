@@ -1,5 +1,292 @@
 # Upstream source updates
 
+## December 8, 2026: v6.2.0 migration plan
+
+Status: **Planned; implementation has not started.** The user requested a full
+plan and will start execution later. This planning pass fetched a fixed official
+release for inspection and edits documentation only. No merge, dependency
+installation, Core rebuild, app build, or installation was performed.
+
+### Target and verified comparison
+
+| Item | Planning baseline |
+| --- | --- |
+| Current fork source | `9d1025f5b2a245a3e14183d1a26a647d147ed3d0` on `development` |
+| Current personal desktop release | `0.1.0-alpha.4`; installed version must be checked separately before execution |
+| Target official release | [`v6.2.0`](https://github.com/Stremio/stremio-web/releases/tag/v6.2.0), released December 7, 2026 |
+| Fixed target source | `a3ce992e32a6317be6e6cfb4269fe4dc108016b6` |
+| Inspection ref | `refs/remotes/upstream/releases/v6.2.0` (fetched with `--no-tags`; no merge) |
+| Shared ancestor | `87ccc591dfeded23de2fde0820e4e277edc88749` |
+| Commits absent on the other side | 50 fork-only / 1,763 upstream-only |
+| Changes from shared ancestor to target | 946 paths; 44,066 insertions / 9,556 deletions |
+| Fork changes from shared ancestor | 221 paths; 25 also changed upstream |
+| Last recorded regression result | 56 suites / 416 tests plus packaged runtime checks for alpha.4; rerun before implementation |
+
+The 25 overlapping paths include deleted/replaced paths; this is **not** a merge
+conflict count. The machine-readable inspection is in ignored
+`.core-build/upstream-v6.2.0-planning-audit.json`. Counts describe the source
+baseline above, not later documentation commits. No trial merge has been run.
+
+The target [package metadata](https://github.com/Stremio/stremio-web/blob/v6.2.0/package.json)
+and fetched source establish these changes:
+
+| Area | Current fork | Target / consequence |
+| --- | --- | --- |
+| Core | `0.58.0-custom.1`, vendored | `0.69.5`; preserve external-playback behavior against the newer state/action model |
+| Video | `0.0.79` | `0.3.0`; verify playback, subtitles, media dependencies, and Electron compatibility |
+| React | `18.3.1` | Still `18.3.1`; a React major upgrade is unnecessary for this migration |
+| Navigation | Existing router/view configuration | React Router / React Router DOM `6.30.0`, new router paths and route lifecycle |
+| Title UI | `src/routes/MetaDetails/` | `src/routes/Details/` with new hero, panels, stream cards, and episode picker |
+| Downloads | Fork-owned backend/library UI | Upstream also has `src/routes/Downloads/` and streaming-server download actions; resolve ownership deliberately |
+| Profiles | Existing account-based custom sync | Upstream profile/PIN/session gating; verify identity and stop stale playback writes on switch/lock |
+| Package manager | pnpm `10.33.2` | pnpm `11.8.0`, declared engine `>=11`; regenerate one coherent lockfile |
+| Build Node | Tested `24.19.0` | Upstream `.nvmrc` says 22, engine `>=22`; retain our tested pin if dependency/tool compatibility passes |
+| Web updates / shell | Atomic personal bundles, narrow Electron bridge | Workbox web updates and WebView2/Qt-oriented shell; keep packaged updates atomic and capabilities truthful |
+
+### Scope and decisions
+
+Adopt the fixed v6.2.0 frontend as the destination architecture, carrying our
+custom behavior into its current components. Do not keep two competing title
+pages, or take the old customized UI wholesale over the new upstream UI. Use a
+normal upstream integration with small, reviewable follow-up commits; preserve
+ancestry so the next comparison starts from this release. Narrow backports are a
+fallback for a blocked feature, recorded explicitly rather than called a complete
+v6.2.0 upgrade.
+
+The aim is the complete applicable Web feature set, including changes accumulated
+before v6.2.0. [The v6.1 announcement](https://blog.stremio.com/stremio-tech-update-90-stremio-desktop-and-stremio-web-update/)
+covers the redesigned Details/Settings, Board Spotlight, and other earlier work.
+[The v6.2 announcement](https://blog.stremio.com/stremio-tech-update-92-subtitle-auto-sync-and-many-other-features/)
+covers the player clock, finish time, loading statistics, preferred/secondary
+languages, and subtitle auto-sync. Keep normal upstream account/Supporter
+eligibility checks. Features implemented in the official native shell/player
+need separate capability review; updating Web code does not give Electron or
+MPC-HC every official Windows-native feature.
+
+Preserve the personal app identity, signing key, renderer origin, profile/data
+paths, backend ownership/authentication, and explicit local update delivery.
+Keep public publishing and binary uploads disabled. The currently installed app
+and its active transfers stay usable during development using separate test
+profiles and ports. Do not run installer-registration tests over the user's
+installation. Source/data recovery and update installation remain separate steps.
+
+### Execution phases and completion gates
+
+#### 0. Capture the working baseline
+
+- Recheck Git changes and actual installed desktop version; preserve any intervening
+  user work. Record versions, source/Core hash, and the current dependency locks.
+- Rerun the current frontend/backend tests, lint, Core/WASM smoke check, and
+  isolated packaged runtime. Record existing warnings separately from new failures.
+- Retain alpha.4 source and its usable signed update/setup as the recovery baseline.
+  Check that the personal update identity is available without displaying or
+  copying private key material into the repository.
+- Create `codex/upstream-v6.2.0` in an isolated integration checkout/worktree when
+  execution begins. Revalidate the exact target commit; newer releases discovered
+  during work go into a later update rather than silently moving this target.
+
+Gate: reproducible baseline, isolated data roots, and recoverable current app.
+
+#### 1. Integrate the foundation and dependency graph
+
+- Perform the source integration on the isolated branch. Resolve build/config
+  conflicts first; preserve custom scripts, backend dependencies, desktop identity,
+  licenses, provenance, and the personal-only CI rules.
+- Adopt upstream routing/Core-provider/platform layout and required dependencies.
+  Pin pnpm `11.8.0` consistently in package metadata and CI; validate it with the
+  existing Node pin before deciding whether a Node change is necessary.
+- Generate the lockfile through the selected package manager; preserve the backend's
+  independent npm lock. Test frozen clean installs, including Windows.
+- Keep Electron/runtime upgrades separate unless the target player or security
+  review demonstrates a requirement. Do not refresh unrelated dependencies merely
+  because newer versions exist.
+- Prevent upstream service-worker/update reloads in packaged mode; keep the browser
+  build's normal upstream behavior. Maintain worker/WASM loading, CSP, navigation
+  restrictions, and narrow IPC without emulating a generic WebView2/Qt transport.
+
+Primary files: `package.json`, `pnpm-lock.yaml`, `.nvmrc`, `webpack.config.js`,
+`.github/workflows/`, `src/App/`, `src/router/`, `src/core/`,
+`src/common/Platform/`, and desktop protocol/preload only as needed.
+
+Gate: clean dependency installation and production boot of upstream routing/Core
+inside the isolated desktop host; no claim of restored custom sync yet.
+
+#### 2. Restore and verify the Core/playback contract
+
+- Inspect Core `0.69.5` source and supported actions at its exact provenance commit.
+  The upstream Details callback dispatches `MetaDetails.ExternalPlayerProgressChanged`
+  with a time value; do not assume this covers our app-wide position/duration,
+  background metadata, persistence, and episode-advancement requirements.
+- Prefer a supported upstream action only if real tests establish the full existing
+  contract. Otherwise port the smallest external-playback overlay to the target
+  Core and vendor a reproducible `0.69.5-custom.1` archive with license/provenance.
+  Keep Core vendored either way so ordinary builds need no Rust/Docker.
+- Update the pinned Core source/build recipe, Rust/wasm-bindgen tools only as
+  required, smoke check, package integrity, and action/types adapters together.
+- Preserve exact verified download/episode identity, opt-in, backward seeks,
+  pause/resume, 90% completion, canonical released-next-episode rules, temporary
+  history versus library membership, and account API retry/acknowledgment handling.
+- Verify root-account versus active-profile identity in the new Core. Stop sync,
+  clear stale in-memory metadata/status, and cancel or reject in-flight writes on
+  profile/account switch, PIN lock, sign-out, or native-player conflict. Attribute
+  observations to the playback session's verified owner; unowned/ambiguous legacy
+  observations must not be replayed into a newly selected profile. Separate ledgers
+  and metadata caches by the proven identity and test a switch during a pending write.
+- Inspect copied legacy Core storage for upgrade behavior; do not assume unchanged
+  backend store versions mean the Electron/Core profile can safely be downgraded.
+
+Primary files: `core-patches/`, `scripts/build-custom-core.*`,
+`scripts/package-custom-core.cjs`, `scripts/smoke-custom-core.cjs`, `vendor/`,
+`src/customStremio/externalPlaybackSync.js`, `useExternalPlaybackSync.js`,
+`stremioMetaItemSnapshot.js`, `src/core/`, and relevant regression tests.
+
+Gate: real Core/storage/account-mock and distributed WASM tests pass on the new
+dependency; no cross-profile writes or metadata contamination. This gate blocks
+release, even if the interface renders correctly.
+
+#### 3. Reattach downloads to the new interface
+
+- Use upstream `Details`, hero/panel, stream cards, and episode navigation as the
+  presentation base. Port preferred-addon ordering, source search/sort/filter,
+  AllDebrid/Real-Debrid checks and cancellation, readable size badges, and accurate
+  request errors through focused hooks/components.
+- Reattach title-specific records, Play Download, and multi-episode selection,
+  source assignment, cached/readiness rules, progress, cancellation, and draft
+  recovery. Verify exact selected torrent file/episode with the newer Core; the
+  upstream unindexed-torrent fix and our batch payload must agree.
+- Make the fork's persistent download manager the single `/downloads` destination
+  in this personal app, including library/history/settings/health. Route custom
+  Download buttons to our authenticated backend. Keep upstream streaming-server
+  downloads distinguishable only where their separate playback requirement is
+  actually needed; never silently create the same job in both engines.
+- Integrate navigation/route exports explicitly: upstream TSX and our JS Downloads
+  entries can otherwise resolve to different components depending on import order.
+  Retain compatibility for saved title and download links under React Router.
+- Preserve FIFO/concurrency, retries, exclusive destinations, alternate copies,
+  retained partials, safe resume/deletion, history browsing, player selection,
+  health checks, limited resets, and both close preferences.
+- Keep local media device-wide rather than silently moving existing records into
+  profiles. Respect upstream PIN/session gating: its `/downloads` bypass must not
+  expose provider settings, resets, destructive actions, or account-sync writes
+  while a profile is locked. Confirm local playback and gating behavior with fixtures;
+  describe the device-wide library clearly where users need that distinction.
+- Adapt signed-out Home resume without duplicating signed-in native Continue
+  Watching. Reconcile the app-scoped playback-sync service with the new Core provider
+  and route lifecycle so navigation does not start duplicate pollers.
+
+Primary files: `src/routes/Details/`, `src/routes/Downloads/`,
+`src/customStremio/`, `src/router/routerPaths.tsx`, `src/App/`,
+`src/components/MainNavBars/`, newer navigation components, and Board integration.
+Backend changes are limited to proven compatibility/session-attribution needs.
+
+Gate: a complete single-title and batch download round trip, error recovery,
+profile gating, and all retained custom controls work in the new UI.
+
+#### 4. Verify upstream features, desktop capabilities, and visual quality
+
+- Check the complete target release's applicable Board/Discover/Details/Settings,
+  profile selection, library, player, subtitles/audio, and Live TV flows. Test
+  supported features with realistic fixtures rather than only a successful boot.
+- Report native-shell-only or account-dependent features accurately. Do not expose
+  unsupported mpv/audio-passthrough/native-cache controls as functioning Electron
+  features. Preserve normal MPC-HC use without claiming the Web subtitle-sync UI
+  controls MPC-HC.
+- Reconcile upstream quit-on-close settings with our persisted desktop preference;
+  present one effective control with clear scope. Retain tray/reopen/single-instance
+  ownership and graceful shutdown semantics.
+- Visually review desktop and narrow layouts, window scaling, light/dark themes
+  where available, long filenames/titles, large episode lists, keyboard focus,
+  dropdowns/dialogs, scroll restoration, loading/empty/offline/error states, and
+  cancellation. Keep our controls consistent with upstream's new design.
+- Review incoming URLs/addon trust, local-service selection, redirect rules, CSP,
+  media/worker access, updater isolation, and credential/log redaction after integration.
+
+Gate: native packaged screenshots and behavior checks show usable controls without
+clipping/duplicate navigation; security/capability boundaries remain enforced.
+
+#### 5. Add a repeatable upstream maintenance workflow
+
+Proposed implementation, to be built after the migration works:
+
+- `desktop/upstream-baseline.json`: record schema version, official repository,
+  integrated tag and full commit, Core provenance/custom overlay identity, and
+  verification date. Keep this separate from the desktop version and signing key.
+- `pnpm upstream:check`: on-demand public release lookup, compare against that
+  baseline, and report current/new versions plus official changelog links. Handle
+  offline/rate-limited responses clearly. No account token, dependency install,
+  app restart, source replacement, or scheduling is needed.
+- `pnpm upstream:plan -- --tag <fixed-tag>`: validate the explicit official release,
+  fetch only scoped inspection refs, and write an ignored report with full commits,
+  merge base, counts, overlapping paths, dependency and Core/shell risk flags.
+  Preserve branch, working files, and index; fail clearly on unexpected targets.
+- Provide a single documented verification entry point using the existing meaningful
+  test/build scripts, with optional expensive Core/native suites. Prevent a helper
+  from invoking installed-registration tests over a real personal installation.
+- Keep `pnpm desktop:update` as the existing clean-source signed local build. The
+  maintenance workflow proposes source updates; the app updater verifies/installs
+  the resulting bundle after explicit restart. Neither automatically merges or
+  publishes code. In-app release notifications are optional later polish.
+
+Gate: test no-update/new-release/offline/bad-tag and dirty-worktree paths; comparison
+does not alter source or expose secrets. A later update can follow the recorded
+baseline rather than reconstructing this audit.
+
+#### 6. Complete acceptance and deliver the personal update
+
+- Run the updated full suite (baseline was 56/416; count can legitimately change),
+  focused backend integration, full lint/translation/type checks appropriate to
+  the new TSX, frozen installs, browser/desktop production builds, release preflight,
+  Core tests/WASM smoke, and packaged runtime. Do not adopt upstream's warning
+  allowance as permission for new custom-code warnings.
+- Use synthetic providers, metadata, streaming sources, copied profile fixtures,
+  and temporary media roots for automated checks. Verify multi-episode creation,
+  alternate copies, interruption/Range resume, exact final bytes, history, safe
+  deletion, session/profile changes, and unavailable services.
+- Test installed alpha.4-to-candidate and failed-upgrade recovery in a disposable
+  Windows environment/profile that cannot replace the real installation. Preserve
+  login/profile fixtures, records, history, settings, opaque provider state, partial
+  and completed media, and desktop close preference. Exercise tampered/wrong-signer
+  bundles, cancellation, forced-shutdown refusal, unsupported schemas, and downgrade
+  rejection. Any schema change requires an explicit backup/migration/recovery design
+  and corresponding signed compatibility update before release.
+- Reserve real account/provider/MPC-HC plus second-client testing for an attended
+  acceptance session: partial progress, rewind, completion, cross-season next
+  episode, sign-out/profile changes, native-player conflict, and service restart.
+  Document any live checks still outstanding instead of calling them passed.
+- Update tracker/release notes and commit each completed phase. Push the tested
+  integration branch; bring it into `development` only after its gates pass and
+  preserve a recoverable alpha.4 source point. Confirm the clean committed tree.
+- Use the next unused personal version (expected `0.1.0-alpha.5`; recheck before
+  building), preserve the update key/identity, run `pnpm desktop:update`, and
+  independently verify signatures, source commit, and installer/component hashes.
+  Leave setup and signed metadata adjacent. Publish/upload no binaries.
+- Import through App → App updates for a deliberate installation after active
+  work is saved. Validate the actual installed version, health, old records/media,
+  tray/quit, and one new download. Keep the previous app/data backup. If the candidate
+  has already written migrated profile data, restore a matching app/data pair
+  deliberately; never automatically run old code over newer stores.
+
+Gate: applicable upstream features and retained custom behavior are verified, the
+signed bundle is reproducible, and remaining attended checks are stated explicitly.
+
+### Start order and definition of done
+
+Execute phases 0 → 1 → 2 → 3 → 4 → 5 → 6. Foundation and Core may need short
+iterations together; preserve checkpoints rather than pretending a partially
+restored application is releasable. Core/profile ownership, custom download
+round trips, and installed-data retention are mandatory release gates.
+
+Done means the fixed upstream release is integrated with traceable ancestry,
+custom features remain functional, supported new features work in our actual host,
+profile boundaries hold, automated/attended results are recorded, and a verified
+personal local update plus a simpler future-maintenance workflow are ready.
+
+Open technical questions are assigned to phase gates, not deferred to user prompts:
+the exact Core action/overlay choice (2), profile identity/ownership (2–3), required
+video/native capabilities (1/4), and any genuine storage migration (2/6). The user
+only needs to initiate execution later and participate in the final live acceptance
+and installation when ready. No implementation work is authorized by this plan alone.
+
 ## October 25, 2026 audit
 
 The official remote is `https://github.com/Stremio/stremio-web.git` (`upstream`);
