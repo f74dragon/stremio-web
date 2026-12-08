@@ -49,6 +49,15 @@ The following execution record supersedes the planning baseline below.
   warnings. Remote CI is not yet verified. The official native mpv/shell features
   are not emulated by Electron; real subtitles/language preferences, Live TV,
   Supporter-only and account-dependent features require attended acceptance.
+- Built the signed local alpha.5 candidate from clean merge commit
+  `949443e05cdeeb807c14e55726f35d051ab336dc`. Independently verified the pinned-key
+  Ed25519 signature, installer/executable/ASAR/helper hashes, source/Core provenance,
+  licenses and exclusion of development/profile/key material. The exact installer
+  payload passes both native runtime modes, with advancing video time and no
+  unhandled renderer/worker errors. Outputs remain local under
+  `dist/windows-installer/`; the follow-up commit records verification only and
+  does not change the candidate's source identity. The alpha.4 backup checksums
+  still match after packaging.
 - **Open gates:** real provider/account/MPC-HC and second-client sync (including
   rewind, completion, next episode and profile switches); installed alpha.4 to
   alpha.5 upgrade and forced-failure recovery in a disposable Windows environment;

@@ -27,6 +27,25 @@ Preserve matching app/profile/store backups for recovery: newer Core may write
 profile state that should not be opened by the fallback app without restoring its
 matching backup. The source bundle is not a backup of live account/media data.
 
+Candidate built and verified on December 8, 2026:
+
+| Item | Recorded result |
+| --- | --- |
+| Clean build source | `949443e05cdeeb807c14e55726f35d051ab336dc` (the later verification note is documentation only) |
+| Local setup | `dist/windows-installer/Custom-Stremio-0.1.0-alpha.5-windows-x64-setup.exe` |
+| Adjacent signed metadata | `Custom-Stremio-0.1.0-alpha.5.stremio-update.json` |
+| Setup bytes | `128867184` |
+| Setup SHA-256 | `4e000843db761ea203b6815e29f1c2683a4f7e1b16f290ba921b78fe799de3be` |
+| Bundle verification | Pinned-key Ed25519 signature, setup/executable/ASAR/helper hashes, source/Core provenance and packaged licenses pass |
+| Exact packaged payload | Both close/restart runtime modes pass, including real fixture download bytes, episode selection/cancel, advancing video time and no unhandled renderer errors |
+| Installation/publication | Not performed; attended and disposable installed-upgrade acceptance remain open |
+
+Setup itself remains without a Windows publisher certificate; its integrity is
+authenticated by the personal bundle signature. Local evidence is retained in
+`.core-build/alpha5-bundle-verification.json` and
+`.core-build/migration-alpha5-runtime.log`. Neither the private key nor generated
+Windows binaries are committed or uploaded.
+
 ## Scope and current state
 
 Phases 1–3 establish the release foundation, Windows x64 launcher, and per-user installer.
