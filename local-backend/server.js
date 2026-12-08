@@ -1974,6 +1974,11 @@ api.post('/downloads/:id/open-location', async (request, response) => {
 });
 
 api.post('/play', async (request, response) => {
+    const syncOwnerId = request.body?.syncOwnerId ?? null;
+    if (syncOwnerId !== null && (typeof syncOwnerId !== 'string' || !syncOwnerId.trim() || syncOwnerId.length > 256)) {
+        response.status(400).json({ ok: false, error: 'Invalid syncOwnerId' });
+        return;
+    }
     const downloadId = typeof request.body?.downloadId === 'string' ? request.body.downloadId.trim() : '';
     if (!downloadId) {
         response.status(400).json({
@@ -2008,7 +2013,8 @@ api.post('/play', async (request, response) => {
         if (progressTrackingEnabled) {
             try {
                 playbackSession = mpcHcPlaybackTracker.start(record, {
-                    port: telemetryPort
+                    port: telemetryPort,
+                    syncOwnerId
                 });
             } catch (trackingError) {
                 console.warn(`Could not start playback tracking for ${record.id}: ${trackingError.message || 'unknown error'}`);
@@ -2045,6 +2051,7 @@ api.get('/playback/progress', requireTrustedLocalOrigin, (request, response) => 
         version: record.version,
         contentKey: record.contentKey,
         downloadId: record.downloadId,
+        syncOwnerId: record.syncOwnerId,
         metaId: record.metaId,
         videoId: record.videoId,
         mediaType: record.mediaType,

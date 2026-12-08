@@ -26,15 +26,36 @@ fn meta(kind: &str) -> MetaItem {
 }
 
 fn dispatch(runtime: &Runtime<TestEnv, TestModel>, meta_item: MetaItem, id: &str, time: u64, duration: u64) {
+    let owner_id = runtime.model().unwrap().ctx.profile.auth.as_ref().map(|auth| auth.user.id.0.clone());
     TestEnv::run(|| runtime.dispatch(RuntimeAction {
         field: None,
         action: Action::Ctx(ActionCtx::ExternalPlaybackProgressChanged {
-            meta_item, video_id: id.to_owned(), time, duration, observed_at: *NOW.read().unwrap(),
+            meta_item, video_id: id.to_owned(), time, duration, owner_id, observed_at: *NOW.read().unwrap(),
         }),
     }));
 }
 
 fn tick() { *NOW.write().unwrap() += Duration::seconds(10); }
+
+#[test]
+fn external_progress_rejects_a_stale_profile_owner_before_storage_or_api_write() {
+    let _guard = TestEnv::reset().unwrap();
+    let mut model = TestModel::default();
+    model.ctx.profile.auth = Some(Auth { key: AuthKey("synthetic-key".into()),
+        user: User { id: "profile-b".into(), ..Default::default() } });
+    let (runtime, _rx) = Runtime::<TestEnv, _>::new(model, vec![], 1000);
+    for owner_id in [None, Some("profile-a".to_owned())] {
+        TestEnv::run(|| runtime.dispatch(RuntimeAction { field: None,
+            action: Action::Ctx(ActionCtx::ExternalPlaybackProgressChanged {
+                meta_item: meta("movie"), video_id: "tt123".into(), time: 400, duration: 1000,
+                owner_id, observed_at: *NOW.read().unwrap(),
+            }),
+        }));
+    }
+    assert!(runtime.model().unwrap().ctx.library.items.is_empty());
+    assert!(REQUESTS.read().unwrap().is_empty());
+    assert!(!STORAGE.read().unwrap().contains_key(LIBRARY_RECENT_STORAGE_KEY));
+}
 
 #[test]
 fn external_progress_persists_and_rewinds_without_inflating_watch_time() {

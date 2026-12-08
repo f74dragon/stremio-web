@@ -1,0 +1,7 @@
+allowBuilds:
+  electron: true
+  'vtt.js@file:vendor/vtt.js-84d33d1.tgz': false
+overrides:
+  '@stremio/libass-wasm': file:vendor/stremio-libass-wasm-4.2.7.tgz
+  'vtt.js': file:vendor/vtt.js-84d33d1.tgz
+  'hls.js': file:vendor/hls.js-1.5.4-patch2.tgz

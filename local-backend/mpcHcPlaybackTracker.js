@@ -35,7 +35,7 @@ class MpcHcPlaybackTracker {
         this.sessions = new Map();
     }
 
-    start(record, { port }) {
+    start(record, { port, syncOwnerId = null }) {
         if (!record?.id || !record?.localPath) {
             throw new Error('A completed download record with a local path is required for playback tracking');
         }
@@ -45,6 +45,7 @@ class MpcHcPlaybackTracker {
         const session = {
             id: `playback_${this.idFactory()}`,
             downloadId: record.id,
+            syncOwnerId,
             contentKey: createPlaybackContentKey(record),
             targetPath: record.localPath,
             port,
@@ -126,6 +127,7 @@ class MpcHcPlaybackTracker {
             this.store.upsert({
                 contentKey: session.contentKey,
                 downloadId: session.record.id,
+                syncOwnerId: session.syncOwnerId,
                 metaId: session.record.metaId,
                 videoId: session.record.videoId,
                 mediaType: session.record.type,

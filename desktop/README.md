@@ -9,7 +9,13 @@ required. Windows setup remains unsigned; bundle signatures use your own local k
 
 ## Install and use
 
-Run `Custom-Stremio-0.1.0-alpha.4-windows-x64-setup.exe` from
+The v6.2.0 integration produces personal alpha.5 as a candidate. Its automated
+checks pass; installed-upgrade/recovery in disposable Windows and attended real
+account/player acceptance remain open. Keep the working installation until those
+checks pass. The pushed alpha.4 fallback and local setup remain available; see
+[the migration record](../docs/CUSTOM_STREMIO_UPSTREAM_UPDATES.md).
+
+For the previous accepted baseline, run `Custom-Stremio-0.1.0-alpha.4-windows-x64-setup.exe` from
 `dist/windows-installer/`, then open **Custom Stremio** from the Start Menu or
 desktop shortcut. Setup installs for the current user without requesting
 administrator rights and does not auto-launch the app. Quit an already-running
@@ -47,13 +53,13 @@ remains separate from Chrome/Edge login.
 
 ## Build and run
 
-Use Node 24.19.0 and the repository's pinned pnpm 10.33.2 from the repository root:
+Use Node 24.19.0 and the repository's pinned pnpm 11.8.0 from the repository root:
 
 ```powershell
 pnpm install --frozen-lockfile
 npm ci --prefix local-backend --ignore-scripts
 pnpm desktop:installer
-& .\dist\windows-installer\Custom-Stremio-0.1.0-alpha.4-windows-x64-setup.exe
+# Setup is a separate deliberate action after acceptance.
 ```
 
 The installer output includes a SHA-256 checksum, blockmap for future updater

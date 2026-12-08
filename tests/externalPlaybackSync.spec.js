@@ -5,7 +5,7 @@ const {
 const NOW = Date.parse('2026-10-24T12:00:00Z');
 const download = { id: 'download-1', status: 'completed', metaId: 'tt123', type: 'movie',
     videoId: 'tt123', parentTitle: 'Example' };
-const observation = { downloadId: download.id, metaId: 'tt123', mediaType: 'movie', videoId: 'tt123',
+const observation = { syncOwnerId: 'user-a', downloadId: download.id, metaId: 'tt123', mediaType: 'movie', videoId: 'tt123',
     contentKey: 'movie:tt123:tt123', positionMs: 400, durationMs: 1000, state: 'playing',
     lastObservedAt: new Date(NOW).toISOString(), player: { kind: 'mpc-hc', telemetry: 'web-interface' } };
 const enabled = { player: { progressTracking: { enabled: true, localhostOnlyConfirmed: true, watchedSyncEnabled: true } } };
@@ -60,12 +60,33 @@ test('dispatches the supported context action, saves an account-scoped ledger an
     expect(h.core.transport.dispatch).toHaveBeenCalledWith({ action: 'Ctx', args: {
         action: 'ExternalPlaybackProgressChanged', args: {
             meta_item: expect.objectContaining({ id: 'tt123', type: 'movie', name: 'Example' }),
-            video_id: 'tt123', time: 400, duration: 1000, observed_at: observation.lastObservedAt
+            video_id: 'tt123', time: 400, duration: 1000, observed_at: observation.lastObservedAt, owner_id: 'user-a'
         }
     } });
     expect(h.storage.setItem).toHaveBeenCalledWith(`${SYNC_LEDGER_PREFIX}user-a`, expect.any(String));
     await h.service.run();
     expect(h.core.transport.dispatch).toHaveBeenCalledTimes(1);
+});
+
+test.each([undefined, null, 'user-b'])('never imports legacy or another profile observation: %s', async (syncOwnerId) => {
+    const h = createHarness();
+    h.backend.listPlaybackProgress.mockResolvedValue({ records: [{ ...observation, syncOwnerId }] });
+    await h.service.run();
+    expect(h.core.transport.dispatch).not.toHaveBeenCalled();
+    expect(h.storage.setItem).not.toHaveBeenCalled();
+});
+
+test('rejects a profile switch while metadata is pending', async () => {
+    let finish;
+    const resolveMetadata = () => new Promise((resolve) => { finish = resolve; });
+    const h = createHarness({ resolveMetadata });
+    const pending = h.service.run();
+    await new Promise((resolve) => setImmediate(resolve));
+    h.core.transport.getState.mockImplementation(async (model) => model === 'ctx' ?
+        { profile: { auth: { user: { _id: 'user-b' } } } } : { selected: null });
+    finish({ id: 'tt123', type: 'movie', name: 'Example' });
+    await pending;
+    expect(h.core.transport.dispatch).not.toHaveBeenCalled();
 });
 
 test('retries rejected dispatches without recording success', async () => {

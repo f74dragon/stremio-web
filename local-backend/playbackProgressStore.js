@@ -54,6 +54,7 @@ const normalizePlaybackProgressRecord = (record) => {
         version: PLAYBACK_PROGRESS_STORE_VERSION,
         contentKey,
         downloadId,
+        syncOwnerId: normalizeOptionalText(record.syncOwnerId),
         metaId: normalizeOptionalText(record.metaId),
         videoId: normalizeOptionalText(record.videoId),
         mediaType: normalizeOptionalText(record.mediaType),

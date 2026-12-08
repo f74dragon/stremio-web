@@ -48,7 +48,7 @@ describe('mpcHcPlaybackTracker', () => {
         }) };
         const store = createStore();
         const tracker = createTracker({ client, store });
-        const sessionInfo = tracker.start(createRecord(), { port: 13579 });
+        const sessionInfo = tracker.start(createRecord(), { port: 13579, syncOwnerId: 'profile-a' });
         const session = tracker.sessions.get(sessionInfo.id);
         await tracker.poll(session);
 
@@ -56,6 +56,7 @@ describe('mpcHcPlaybackTracker', () => {
         expect(store.upsert).toHaveBeenCalledWith(expect.objectContaining({
             contentKey: 'series:tt123:video-1',
             downloadId: 'dl_1',
+            syncOwnerId: 'profile-a',
             positionMs: 120000,
             durationMs: 300000,
             state: 'playing'

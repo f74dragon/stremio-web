@@ -317,12 +317,17 @@ const deleteDownloadMedia = async (id) => requestJson(`/downloads/${requireDownl
     method: 'DELETE'
 });
 
-const playDownload = async (id) => requestJson('/play', {
-    method: 'POST',
-    body: {
-        downloadId: requireDownloadIdValue(id, 'playDownload')
+const playDownload = async (id) => {
+    let syncOwnerId = null;
+    if (typeof window !== 'undefined' && window.core?.getState) {
+        const ctx = await window.core.getState('ctx');
+        syncOwnerId = ctx?.profile?.auth?.user?._id || null;
     }
-});
+    return requestJson('/play', {
+        method: 'POST',
+        body: { downloadId: requireDownloadIdValue(id, 'playDownload'), syncOwnerId }
+    });
+};
 
 const openDownloadLocation = async (id) => requestJson(`/downloads/${requireDownloadId(id, 'openDownloadLocation')}/open-location`, {
     method: 'POST'

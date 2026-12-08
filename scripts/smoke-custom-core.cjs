@@ -7,7 +7,7 @@ global.self = globalThis;
 global.WorkerGlobalScope = class {
     static [Symbol.hasInstance](value) { return value === globalThis; }
 };
-self.app_version = '5.0.0-beta.37';
+self.app_version = '6.2.0';
 self.shell_version = undefined;
 self.location = { href: 'http://localhost/worker.js' };
 self.get_location_hash = async () => '#/';
@@ -26,7 +26,7 @@ const waitFor = async (predicate) => {
     throw new Error('Timed out waiting for Core state');
 };
 const run = async () => {
-    assert.equal(manifest.version, '0.58.0-custom.1');
+    assert.equal(manifest.version, '0.69.5-custom.1');
     core.initSync({ module: fs.readFileSync(require.resolve('@stremio/stremio-core-web/stremio_core_web_bg.wasm')) });
     const events = [];
     await core.initialize_runtime((event) => events.push(event));

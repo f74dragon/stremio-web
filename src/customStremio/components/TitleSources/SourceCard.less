@@ -1,0 +1,33 @@
+.source-card {
+    min-width: 0;
+    margin-bottom: 0.75rem;
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    border-radius: 1rem;
+    background: var(--surface-background-color);
+    overflow: hidden;
+
+    .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0 0.875rem 0.75rem;
+        color: color-mix(in srgb, var(--foreground-color-primary) 70%, transparent);
+        font-size: 0.75rem;
+    }
+
+    button {
+        flex: none;
+        padding: 0.55rem 0.8rem;
+        border: 1px solid rgba(128, 128, 128, 0.22);
+        border-radius: 0.6rem;
+        color: var(--foreground-color-primary);
+        background: var(--overlay-background-color);
+        cursor: pointer;
+        &:hover { background: var(--secondary-accent-color); }
+        &:focus-visible { outline: 2px solid var(--primary-accent-color); outline-offset: 2px; }
+        &:disabled { opacity: 0.5; cursor: default; }
+    }
+
+    p { padding: 0 0.875rem 0.75rem; font-size: 0.8rem; color: var(--warning-color); }
+}

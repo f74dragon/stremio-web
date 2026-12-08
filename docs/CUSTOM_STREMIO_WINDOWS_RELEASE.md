@@ -1,5 +1,32 @@
 # Windows release contract
 
+## December 8, 2026: personal alpha.5 candidate
+
+The integration branch `codex/upstream-v6.2.0` adopts official Web v6.2.0 and
+Core 0.69.5-custom.1 while preserving the personal app/update identity. The
+source fallback `custom-stremio-alpha.4-fallback-2026-12-08` is pushed; a verified
+Git bundle, signed alpha.4 setup/manifest and checksums are retained locally in
+`.core-build/backups/pre-upstream-2026-12-08/`. Installed alpha.2 and its data
+remain untouched. Keep alpha.5 as a candidate until the new installed-upgrade and
+attended account/player checks pass; historical installer tests below are not a
+rerun against the new Core. See [the execution record and open gates](CUSTOM_STREMIO_UPSTREAM_UPDATES.md).
+
+Automated validation: 57 suites / 424 tests, TypeScript, zero-error lint, frozen
+Windows dependency installation, browser/desktop builds, Core WASM/storage
+compatibility and isolated packaged runtime. The Rust rebuild passes 428 unit
+tests, 2 additional tests and 18 doctests. Production builds retain two size
+warnings and upstream lint warnings remain. Synthetic tests do not verify real
+provider availability, account eligibility or second-client MPC-HC sync.
+
+Build the personal update only from clean committed source with
+`pnpm desktop:update`. The alpha.5 manifest and adjacent setup are local artifacts
+under `dist/windows-installer/`; no binary upload, release publication or automatic
+installation is performed. Before replacing the installed app, complete disposable
+Windows alpha.4-to-alpha.5 upgrade/failed-upgrade recovery and attended acceptance.
+Preserve matching app/profile/store backups for recovery: newer Core may write
+profile state that should not be opened by the fallback app without restoring its
+matching backup. The source bundle is not a backup of live account/media data.
+
 ## Scope and current state
 
 Phases 1–3 establish the release foundation, Windows x64 launcher, and per-user installer.
@@ -45,7 +72,7 @@ unreleased electron-builder features from its default next-version documentation
   frontend builds use that archive without Rust/Docker. Rebuilding Core still
   requires its pinned recipe and tests under `core-patches/` and `scripts/`.
 - Build-tool baseline: `.nvmrc` pins the tested Node `24.19.0`; the root
-  `packageManager` pins pnpm `10.33.2`. Updating either is a tested source change,
+  `packageManager` pins pnpm `11.8.0`. Updating either is a tested source change,
   independent of the eventual Electron-bundled Node runtime.
 
 ## Identity and versioning
@@ -62,7 +89,7 @@ unreleased electron-builder features from its default next-version documentation
 
 `desktop/package.json` owns the desktop version; `desktop/release-config.json`
 owns the other settings. Keep identity and origin stable across upgrades. The
-root package version remains upstream provenance (`5.0.0-beta.37` currently);
+root package version remains upstream provenance (`6.2.0` currently);
 the backend has its own package version (`0.1.0`) and protocol version (`1`).
 Do not copy upstream release numbers into the desktop version. Alpha releases
 stay in an explicit prerelease channel; switching to stable is a deliberate

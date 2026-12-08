@@ -6,6 +6,8 @@ const LEGACY_IPC = globalThis?.qt?.webChannelTransport;
 if (LEGACY_IPC) LEGACY_IPC.onmessage = () => { /* empty */ };
 
 const events = new EventEmitter();
+const on = (name: string, listener: (arg: any) => void) => events.on(name, listener);
+const off = (name: string, listener: (arg: any) => void) => events.off(name, listener);
 
 enum ShellEventType {
     SIGNAL = 1,
@@ -34,27 +36,35 @@ type ShellMessage = {
     data: string;
 };
 
+const send = (method: string, ...args: (string | number | object)[]) => {
+    try {
+        IPC?.postMessage(JSON.stringify({
+            id: 0,
+            type: ShellEventType.INVOKE_METHOD,
+            args: [method, ...args],
+        }));
+    } catch (e) {
+        console.error('Shell', 'Failed to send event', e);
+    }
+};
+
 const useShell = (): Shell => {
     const [state, setState] = useState<ShellState>({
+        initialized: false,
         version: null,
+        streamingServerUrl: null,
+        mpvConfig: null,
         windowClosed: false,
         windowHidden: false,
     });
-
-    const on = (name: string, listener: (arg: any) => void) => events.on(name, listener);
-    const off = (name: string, listener: (arg: any) => void) => events.off(name, listener);
-
-    const send = (method: string, ...args: (string | number | object)[]) => {
-        try {
-            IPC?.postMessage(JSON.stringify({
-                id: 0,
-                type: ShellEventType.INVOKE_METHOD,
-                args: [method, ...args],
-            }));
-        } catch (e) {
-            console.error('Shell', 'Failed to send event', e);
-        }
-    };
+    const [capabilities, setCapabilities] = useState<ShellCapabilities>({
+        gpuVideoProcessing: false,
+        nativeAssSubtitles: false,
+        cacheDirectoryPicker: false,
+        nativeInterfaceScale: false,
+        mpvConfig: false,
+        audioPassthrough: false,
+    });
 
     useEffect(() => {
         const onWindowVisibilityChanged = (data: WindowVisibility) => {
@@ -71,31 +81,51 @@ const useShell = (): Shell => {
             }));
         };
 
+        const onMpvConfigSelected = ({ path, error }: { path: string | null, error: string | null }) => {
+            if (error) return;
+            setState((state) => ({
+                ...state,
+                mpvConfig: path || null,
+            }));
+        };
+
         on('win-visibility-changed', onWindowVisibilityChanged);
         on('win-state-changed', onWindowStateChanged);
+        on('mpv-config-selected', onMpvConfigSelected);
 
         return () => {
             off('win-visibility-changed', onWindowVisibilityChanged);
             off('win-state-changed', onWindowStateChanged);
+            off('mpv-config-selected', onMpvConfigSelected);
         };
     }, []);
 
     useEffect(() => {
-        IPC?.postMessage(JSON.stringify({
-            id: 0,
-            type: ShellEventType.INIT,
-        }));
-
         const onMessage = (message: ShellMessage) => {
             try {
                 const event = JSON.parse(message.data) as ShellEvent;
 
                 if (event.type === ShellEventType.INIT) {
                     const { data } = event as ShellEventInit;
-                    const [, [,,, version]] = data.transport.properties;
+                    const shellProperties = Object.fromEntries(data.transport.properties
+                        .filter((property) => property.length >= 4 && property[1])
+                        .map(([, name,, value]) => [name, value]));
 
-                    setState((state) => ({ ...state, version }));
-                    send('app-ready');
+                    setState((state) => ({
+                        ...state,
+                        initialized: true,
+                        version: shellProperties.shellVersion ?? null,
+                        streamingServerUrl: shellProperties.streamingServerUrl || null,
+                        mpvConfig: shellProperties.mpvConfig || null,
+                    }));
+                    setCapabilities({
+                        gpuVideoProcessing: shellProperties.gpuVideoProcessing === 'true',
+                        nativeAssSubtitles: shellProperties.nativeAssSubtitles === 'true',
+                        cacheDirectoryPicker: shellProperties.cacheDirectoryPicker === 'true',
+                        nativeInterfaceScale: shellProperties.nativeInterfaceScale === 'true',
+                        mpvConfig: shellProperties.mpvConfig !== undefined,
+                        audioPassthrough: shellProperties.audioPassthrough === 'true',
+                    });
                 }
 
                 if (event.type === ShellEventType.SIGNAL) {
@@ -109,6 +139,11 @@ const useShell = (): Shell => {
         };
 
         IPC?.addEventListener('message', onMessage);
+        IPC?.postMessage(JSON.stringify({
+            id: 0,
+            type: ShellEventType.INIT,
+        }));
+
         return () => IPC?.removeEventListener('message', onMessage);
     }, []);
 
@@ -118,6 +153,7 @@ const useShell = (): Shell => {
         on,
         off,
         state,
+        capabilities,
     };
 };
 

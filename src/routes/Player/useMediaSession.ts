@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { usePlatform } from 'stremio/common';
 
 const useMediaSession = (
@@ -23,13 +23,13 @@ const useMediaSession = (
     // Playback state
     useEffect(() => {
         if (navigator.mediaSession) {
-            const playbackState = videoState.paused === null ? 'none' : videoState.paused ? 'paused' : 'playing';
+            const playbackState = !videoState.loaded || typeof videoState.paused !== 'boolean' ? 'none' : videoState.paused ? 'paused' : 'playing';
             navigator.mediaSession.playbackState = playbackState;
         }
 
         if (shell.active) {
             shell.send('media.status', {
-                paused: !!videoState.paused,
+                paused: !videoState.loaded || !!videoState.paused,
             });
         }
 
@@ -38,54 +38,78 @@ const useMediaSession = (
                 navigator.mediaSession.playbackState = 'none';
             }
         };
-    }, [videoState.paused]);
+    }, [videoState.paused, videoState.loaded]);
+
+    const { active: shellActive, send: shellSend } = shell;
+    useEffect(() => {
+        return () => {
+            if (shellActive) {
+                shellSend('media.status', {
+                    paused: true,
+                });
+            }
+        };
+    }, [shellActive, shellSend]);
 
     // Metadata
-    useEffect(() => {
+    const metadata = useMemo(() => {
         const metaItem = player.metaItem && player.metaItem?.type === 'Ready' ? player.metaItem.content as MetaItemPlayer : null;
         const videoId = player.selected ? player.selected?.streamRequest?.path?.id : null;
         const video = metaItem?.videos.find(({ id }) => id === videoId);
 
-        const videoInfo = video?.season && video?.episode ? ` (${video.season}x${video.episode})` : null;
-        const videoTitle = video ? `${video.title}${videoInfo}` : null;
+        const videoInfo = video?.season && video?.episode ? `(${video.season}x${video.episode})` : null;
+        const videoTitle = video ? [video.title?.trim(), videoInfo].filter(Boolean).join(' ') || null : null;
         const metaTitle = metaItem ? metaItem.name : null;
         const imageUrl = metaItem ? metaItem.logo : null;
 
         const title = videoTitle ?? metaTitle;
         const artist = (videoTitle && metaTitle) ?? undefined;
-        const artwork = imageUrl ? [{ src: imageUrl }] : undefined;
 
-        if (title) {
-            if (navigator.mediaSession) {
-                navigator.mediaSession.metadata = new MediaMetadata({
-                    title,
-                    artist,
-                    artwork,
-                });
-            }
-
-            if (shell.active) {
-                shell.send('media.metadata', {
-                    title,
-                    artist,
-                    artUrl: imageUrl,
-                });
-            }
-        }
+        return title ? { title, artist, imageUrl } : null;
     }, [player.metaItem, player.selected]);
+
+    // A reload of the stream makes the shell drop the title, so it is sent again once the stream is loaded
+    const loaded = videoState.loaded === true;
+    const sentMetadata = useRef<typeof metadata>(null);
+    useEffect(() => {
+        if (!metadata || (metadata === sentMetadata.current && !loaded)) return;
+        sentMetadata.current = metadata;
+
+        const { title, artist, imageUrl } = metadata;
+        if (navigator.mediaSession) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title,
+                artist,
+                artwork: imageUrl ? [{ src: imageUrl }] : undefined,
+            });
+        }
+
+        if (shell.active) {
+            shell.send('media.metadata', {
+                title,
+                artist,
+                artUrl: imageUrl,
+            });
+        }
+    }, [metadata, loaded]);
 
     // Callbacks
     useEffect(() => {
-        if (navigator.mediaSession) {
-            navigator.mediaSession.setActionHandler('play', videoState.paused === true ? onPlayRequested : null);
-            navigator.mediaSession.setActionHandler('pause', videoState.paused === false ? onPauseRequested : null);
-        }
+        const mediaSession = navigator.mediaSession;
+        if (!mediaSession) return;
 
-        const nexVideoCallback = player.nextVideo ? onNextVideoRequested : null;
-        if (navigator.mediaSession && nexVideoCallback) {
-            navigator.mediaSession.setActionHandler('nexttrack', nexVideoCallback);
-        }
+        mediaSession.setActionHandler('play', onPlayRequested);
+        mediaSession.setActionHandler('pause', onPauseRequested);
+        mediaSession.setActionHandler('nexttrack', player.nextVideo ? onNextVideoRequested : null);
 
+        return () => {
+            mediaSession.setActionHandler('play', null);
+            mediaSession.setActionHandler('pause', null);
+            mediaSession.setActionHandler('nexttrack', null);
+        };
+    }, [player.nextVideo, onPlayRequested, onPauseRequested, onNextVideoRequested]);
+
+    useEffect(() => {
         const onMediaStatus = ({ paused }: MediaStatus) => {
             paused ? onPauseRequested() : onPlayRequested();
         };
@@ -93,12 +117,9 @@ const useMediaSession = (
         shell.on('media.status', onMediaStatus);
 
         return () => {
-            navigator.mediaSession.setActionHandler('play', null);
-            navigator.mediaSession.setActionHandler('pause', null);
-            navigator.mediaSession.setActionHandler('nexttrack', null);
             shell.off('media.status', onMediaStatus);
         };
-    }, [videoState.paused, player.nextVideo, onPlayRequested, onPauseRequested, onNextVideoRequested]);
+    }, [shell, onPlayRequested, onPauseRequested]);
 };
 
 export default useMediaSession;

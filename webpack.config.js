@@ -116,7 +116,7 @@ module.exports = (env = {}, argv) => ({
                         options: {
                             postcssOptions: {
                                 plugins: [
-                                    require('cssnano')({
+                                    ['cssnano', {
                                         preset: [
                                             'advanced',
                                             {
@@ -146,7 +146,7 @@ module.exports = (env = {}, argv) => ({
                                                 zindex: false
                                             }
                                         ]
-                                    })
+                                    }]
                                 ]
                             }
                         }
@@ -173,6 +173,13 @@ module.exports = (env = {}, argv) => ({
             {
                 test: /\.(png|jpe?g|svg)$/,
                 exclude: /node_modules/,
+                resourceQuery: /inline/,
+                type: 'asset/inline'
+            },
+            {
+                test: /\.(png|jpe?g|svg)$/,
+                exclude: /node_modules/,
+                resourceQuery: { not: [/inline/] },
                 type: 'asset/resource',
                 generator: {
                     filename: 'images/[name][ext][query]'
@@ -237,7 +244,22 @@ module.exports = (env = {}, argv) => ({
             new WorkboxPlugin.GenerateSW({
                 maximumFileSizeToCacheInBytes: 20000000,
                 clientsClaim: true,
-                skipWaiting: true
+                skipWaiting: false,
+                runtimeCaching: [{
+                    urlPattern: /^https:\/\/(?:www\.)?gravatar\.com\/avatar\//,
+                    handler: 'StaleWhileRevalidate',
+                    options: {
+                        cacheName: 'gravatar-images',
+                        cacheableResponse: {
+                            statuses: [0, 200],
+                        },
+                        expiration: {
+                            maxEntries: 20,
+                            maxAgeSeconds: 30 * 24 * 60 * 60,
+                            purgeOnQuotaError: true,
+                        },
+                    },
+                }],
             }),
         new CopyWebpackPlugin({
             patterns: [

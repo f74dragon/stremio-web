@@ -4,21 +4,22 @@ import { useEffect } from 'react';
 import { useGamepad } from '../GamepadContext';
 import useFullscreen from 'stremio/common/Fullscreen';
 
-const useHorizontalNavGamepadNavigation = (gamepadHandlerId: string, enableGoBack: boolean) => {
+const useHorizontalNavGamepadNavigation = (gamepadHandlerId: string, onGoBack?: () => void) => {
     const gamepad = useGamepad();
-    const [fullscreen,,,toggleFullscreen] = useFullscreen();
+    const [,,,toggleFullscreen] = useFullscreen();
 
     useEffect(() => {
-        const goBack = () => enableGoBack && window.history.back();
+        const goBack = () => onGoBack?.();
 
-        gamepad?.on('buttonY', gamepadHandlerId, toggleFullscreen as () => void);
+        const onFullscreen = toggleFullscreen as () => void;
+        gamepad?.on('buttonY', gamepadHandlerId, onFullscreen);
         gamepad?.on('buttonB', gamepadHandlerId, goBack);
 
         return () => {
-            gamepad?.off('buttonY', gamepadHandlerId);
-            gamepad?.off('buttonB', gamepadHandlerId);
+            gamepad?.off('buttonY', gamepadHandlerId, onFullscreen);
+            gamepad?.off('buttonB', gamepadHandlerId, goBack);
         };
-    }, [gamepad, gamepadHandlerId, enableGoBack, fullscreen]);
+    }, [gamepad, gamepadHandlerId, onGoBack, toggleFullscreen]);
 };
 
 export default useHorizontalNavGamepadNavigation;

@@ -1,5 +1,6 @@
 import React, { memo, RefObject, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getInterfaceRect, getInterfaceScale } from 'stremio/common/interfaceScale';
 import Transition from '../Transition';
 import styles from './ContextMenu.less';
 
@@ -27,7 +28,8 @@ const ContextMenu = ({ children, on, autoClose, lock }: Props) => {
     }, []);
 
     const style = useMemo(() => {
-        const [viewportWidth, viewportHeight] = [window.innerWidth, window.innerHeight];
+        const scale = getInterfaceScale();
+        const [viewportWidth, viewportHeight] = [window.innerWidth / scale, window.innerHeight / scale];
         const [containerWidth, containerHeight] = containerSize;
 
         let x: number;
@@ -75,47 +77,66 @@ const ContextMenu = ({ children, on, autoClose, lock }: Props) => {
         return { top, left };
     }, [position, containerSize, lock, triggerRect]);
 
-    const close = () => {
+    const close = useCallback(() => {
         setActive(false);
-    };
+    }, []);
 
-    const stopPropagation = (event: React.MouseEvent | React.TouchEvent) => {
+    const stopPropagation = useCallback((event: React.MouseEvent | React.TouchEvent) => {
         event.stopPropagation();
-    };
+    }, []);
 
     const onContextMenu = useCallback((event: MouseEvent) => {
+        if (event.shiftKey) return;
+
         event.preventDefault();
 
         if (lock) {
             const target = event.currentTarget as HTMLElement;
-            setTriggerRect(target.getBoundingClientRect());
+            setTriggerRect(getInterfaceRect(target));
         } else {
-            setPosition([event.clientX, event.clientY]);
+            setPosition([event.clientX / getInterfaceScale(), event.clientY / getInterfaceScale()]);
         }
         setActive(true);
     }, [lock]);
 
-    const handleKeyDown = useCallback((event: KeyboardEvent) => event.key === 'Escape' && close(), []);
+    const containerOnMouseDown = useCallback((event: React.MouseEvent) => {
+        if (event.button !== 2 && !event.ctrlKey) close();
+    }, [close]);
 
-    const onClick = useCallback(() => {
+    const containerOnContextMenu = useCallback((event: React.MouseEvent) => {
+        if (event.shiftKey) return;
+
+        event.preventDefault();
+        if (!lock && event.target === event.currentTarget) {
+            setPosition([event.clientX / getInterfaceScale(), event.clientY / getInterfaceScale()]);
+        }
+    }, [lock]);
+
+    const handleKeyDown = useCallback((event: KeyboardEvent) => event.key === 'Escape' && close(), [close]);
+
+    const onClick = useCallback((event: React.MouseEvent) => {
+        event.stopPropagation();
         autoClose && close();
-    }, [autoClose]);
+    }, [autoClose, close]);
 
     useEffect(() => {
         on.forEach((ref) => ref.current && ref.current.addEventListener('contextmenu', onContextMenu));
         document.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('resize', close);
 
         return () => {
             on.forEach((ref) => ref.current && ref.current.removeEventListener('contextmenu', onContextMenu));
             document.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('resize', close);
         };
-    }, [on, onContextMenu, handleKeyDown]);
+    }, [on, onContextMenu, handleKeyDown, close]);
 
     return createPortal((
         <Transition when={active} name={'fade'}>
             <div
                 className={styles['context-menu-container']}
-                onMouseDown={close}
+                onMouseDown={containerOnMouseDown}
+                onContextMenu={containerOnContextMenu}
                 onTouchStart={close}
             >
                 <div

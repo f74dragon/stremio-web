@@ -3,7 +3,17 @@
 import { useEffect, useRef } from 'react';
 import { useGamepad } from '../GamepadContext';
 
-const FOCUSABLE = '[tabindex]:not([data-focus-guard])';
+const SKIPPED = '[data-gamepad-skip]';
+const FOCUSABLE = `[tabindex]:not([data-focus-guard]):not(${SKIPPED})`;
+const OPEN_DROPDOWN = '[class*="dropdown"][class*="open"]';
+
+const isVisible = (element: HTMLElement) => element.checkVisibility?.({ visibilityProperty: true }) ?? true;
+
+const toRovingStop = (element: HTMLElement, activeElement: HTMLElement) => {
+    const group = element.closest<HTMLElement>('[role="radiogroup"]');
+    if (!group || group.contains(activeElement) || element.getAttribute('tabindex') !== '-1') return element;
+    return group.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ?? element;
+};
 
 const getActiveScope = (fallback: HTMLDivElement | null): HTMLElement | null => {
     if (document.querySelector('[data-gamepad-modal]')) return null;
@@ -13,7 +23,10 @@ const getActiveScope = (fallback: HTMLDivElement | null): HTMLElement | null => 
         if (modal.children.length > 0) return modal;
     }
 
-    const dropdown = fallback?.querySelector<HTMLElement>('[class*="dropdown"][class*="open"]');
+    const portalDropdown = fallback?.closest('.route-container')?.querySelector<HTMLElement>(`[class*="portal-layer"] ${OPEN_DROPDOWN}`);
+    if (portalDropdown) return portalDropdown;
+
+    const dropdown = fallback?.querySelector<HTMLElement>(OPEN_DROPDOWN);
     if (dropdown) return dropdown;
 
     return fallback;
@@ -42,13 +55,13 @@ const useContentGamepadNavigation = (
 
             const elements = Array.from(
                 scope?.querySelectorAll<HTMLDivElement>(FOCUSABLE) || []
-            );
+            ).filter(isVisible);
             if (elements.length === 0) return;
 
             const activeElement = (scope ?? document)?.querySelector<HTMLDivElement>(':focus');
 
-            if (!activeElement) {
-                elements[0].focus();
+            if (!activeElement || activeElement.matches(SKIPPED)) {
+                elements[0].focus({ focusVisible: true });
                 return;
             }
 
@@ -85,8 +98,9 @@ const useContentGamepadNavigation = (
                 }
             });
 
-            if (closestElement) {
-                closestElement.focus();
+            const target = closestElement as HTMLDivElement | null;
+            if (target) {
+                toRovingStop(target, activeElement).focus({ focusVisible: true });
             }
         };
 
@@ -102,10 +116,10 @@ const useContentGamepadNavigation = (
 
             const elements = Array.from(
                 scope?.querySelectorAll<HTMLDivElement>(FOCUSABLE) || []
-            );
+            ).filter(isVisible);
             if (elements.length === 0) {
                 if (lastFocused.current) {
-                    lastFocused.current.focus();
+                    lastFocused.current.focus({ focusVisible: true });
                     wasInOverlay.current = false;
                 }
                 return;
@@ -113,8 +127,8 @@ const useContentGamepadNavigation = (
 
             const activeElement = (scope ?? document)?.querySelector<HTMLDivElement>(':focus');
 
-            if (!activeElement) {
-                elements[0].focus();
+            if (!activeElement || activeElement.matches(SKIPPED)) {
+                elements[0].focus({ focusVisible: true });
                 return;
             }
             const isSelect = Array.from(activeElement.classList).some((cls) => cls.startsWith('select-input'));
@@ -124,19 +138,20 @@ const useContentGamepadNavigation = (
                 requestAnimationFrame(() => {
                     const stillInOverlay = getActiveScope(sectionRef.current) !== sectionRef.current;
                     if (!stillInOverlay && wasInOverlay.current && lastFocused.current) {
-                        lastFocused.current.focus();
+                        lastFocused.current.focus({ focusVisible: true });
                         wasInOverlay.current = false;
                     }
                 });
             }
         };
 
-        gamepad?.on('analog', gamepadHandlerId, handleGamepadNavigation);
+        const onAnalog = handleGamepadNavigation as (data?: string) => void;
+        gamepad?.on('analog', gamepadHandlerId, onAnalog);
         gamepad?.on('buttonA', gamepadHandlerId, onSelect);
 
         return () => {
-            gamepad?.off('analog', gamepadHandlerId);
-            gamepad?.off('buttonA', gamepadHandlerId);
+            gamepad?.off('analog', gamepadHandlerId, onAnalog);
+            gamepad?.off('buttonA', gamepadHandlerId, onSelect);
         };
     }, [gamepad, gamepadHandlerId, sectionRef]);
 };

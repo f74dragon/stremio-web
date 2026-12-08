@@ -1,0 +1,33 @@
+diff --git a/stremio-core-web/src/env.rs b/stremio-core-web/src/env.rs
+index e40aea4..c616f45 100644
+--- a/stremio-core-web/src/env.rs
++++ b/stremio-core-web/src/env.rs
+@@ -334,26 +334,2 @@ impl Env for WebEnv {
+-                tracing::error!(
+-                    "{:?}\n Method: {} Url: {} {body_nobody}",
+-                    error
+-                        .clone()
+-                        .dyn_into::<js_sys::Error>()
+-                        .map(|error| String::from(error.message()))
+-                        .unwrap_or_else(|_err| {
+-                            tracing::error!("Failed to dyn_into Js Error, use '{UNKNOWN_ERROR}'");
+-                            UNKNOWN_ERROR.to_owned()
+-                        }),
+-                    parts.method,
+-                    url,
+-                    body_nobody = if Method::GET == parts.method {
+-                        "".to_owned()
+-                    } else {
+-                        let body_content = body
+-                            .map(|js_value| js_value.as_string().unwrap_or_default())
+-                            .unwrap_or_default();
+-
+-                        if body_content.is_empty() {
+-                            "\nNo JSON body".to_owned()
+-                        } else {
+-                            format!("\nBody: {}", body_content)
+-                        }
+-                    }
+-                );
++                // Account bodies and addon paths may contain credentials.
++                tracing::error!("Network request failed; method: {}", parts.method);

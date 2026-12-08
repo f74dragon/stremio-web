@@ -35,6 +35,7 @@ for (const entry of ['stremioMetaItemSnapshot.js', 'localBackendProtocol.js']) c
 copy('.core-build/desktop-ui', 'build');
 copy('local-backend/node_modules', 'node_modules');
 copy('LICENSE.md');
+copy('vendor/licenses', 'licenses');
 const coreDirectory = path.dirname(require.resolve('@stremio/stremio-core-web/package.json'));
 fs.mkdirSync(path.join(stage, 'licenses'), { recursive: true });
 for (const [source, target] of [['LICENSE.md', 'core-LICENSE.md'], ['provenance.json', 'core-provenance.json']]) {

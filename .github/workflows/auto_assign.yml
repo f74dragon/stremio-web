@@ -6,6 +6,7 @@ on:
     types: [opened]
 jobs:
   auto-assign-and-label:
+    if: github.repository == 'Stremio/stremio-web'
     runs-on: ubuntu-latest
     permissions:
       issues: write

@@ -19,6 +19,9 @@ for (const mode of ['close', 'restart']) {
     assert.equal(checks.ownedChildrenExited, true, 'Quit leaves no owned backend running');
     assert.equal(checks.healthAndResets, true);
     assert.equal(checks.sourceSize, true);
+    assert.equal(checks.titleDownloadRoundTrip, true);
+    assert.equal(checks.episodeSelection, true);
+    assert.equal(checks.browserPlayback, true);
     assert.equal(checks.serviceRestart, true);
     assert.equal(mode === 'close' ? checks.quitOnClose : checks.appRelaunch, true);
     fs.copyFileSync(report, report.replace('runtime-result.json', `runtime-result-${mode}.json`));

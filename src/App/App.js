@@ -3,34 +3,37 @@
 require('spatial-navigation-polyfill');
 const React = require('react');
 const { useTranslation } = require('react-i18next');
+const { useNavigate, useLocation, createPath } = require('react-router');
+const { default: themes } = require('stremio/themes');
 const { useCore } = require('stremio/core');
-const { Router } = require('stremio-router');
+const { Routes, useGoBack } = require('stremio-router');
 const { Chromecast, ServicesProvider, GamepadProvider } = require('stremio/services');
-const { NotFound } = require('stremio/routes');
-const { FullscreenProvider, ToastProvider, TooltipProvider, ShortcutsProvider, CONSTANTS, useBinaryState, useProfile, withCoreSuspender, onFileDrop, usePlatform } = require('stremio/common');
-const ServicesToaster = require('./ServicesToaster');
-const DeepLinkHandler = require('./DeepLinkHandler');
+const { FullscreenProvider, ToastProvider, TooltipProvider, ShortcutsProvider, DiscordProvider, CONSTANTS, useBinaryState, useProfile, withCoreSuspender, usePlatform } = require('stremio/common');
 const SearchParamsHandler = require('./SearchParamsHandler');
+const DeepLinkHandler = require('./DeepLinkHandler');
+const { default: ShellOpenHandler } = require('./ShellOpenHandler');
 const { default: UpdaterBanner } = require('./UpdaterBanner');
 const { default: ShortcutsModal } = require('./ShortcutsModal');
 const { default: GamepadModal } = require('./GamepadModal');
-const withProtectedRoutes = require('./withProtectedRoutes');
-const routerViewsConfig = require('./routerViewsConfig');
+const { default: ProfileSessionGate } = require('./ProfileSessionGate');
+const { default: useInterfaceScale } = require('./useInterfaceScale');
 const styles = require('./styles');
-const useExternalPlaybackSync = require('stremio/customStremio/useExternalPlaybackSync');
 
-const RouterWithProtectedRoutes = withProtectedRoutes(Router);
+const ProtectedRoutes = withCoreSuspender(Routes);
+const NAVIGATE_TABS_ROUTES = ['/', '/discover', '/library', '/calendar', '/addons', '/downloads', '/settings'];
 
 const App = () => {
     const core = useCore();
     const profile = useProfile();
-    useExternalPlaybackSync({ core, accountId: profile.auth?.user?._id || null });
+    const changeInterfaceScale = useInterfaceScale(profile);
     const { i18n } = useTranslation();
     const { shell } = usePlatform();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const goBack = useGoBack();
+    const locationPath = createPath(location);
+    const previousPathRef = React.useRef(locationPath);
     const [gamepadSupportEnabled, setGamepadSupportEnabled] = React.useState(false);
-    const onPathNotMatch = React.useCallback(() => {
-        return NotFound;
-    }, []);
     const services = React.useMemo(() => {
         return {
             chromecast: new Chromecast(),
@@ -41,6 +44,9 @@ const App = () => {
 
     const onShortcut = React.useCallback((name, combo, key) => {
         switch (name) {
+            case 'interfaceScale':
+                changeInterfaceScale(['decrease', 'increase', 'reset'][combo]);
+                break;
             case 'shortcuts':
                 toggleShortcutModal();
                 break;
@@ -48,44 +54,34 @@ const App = () => {
                 toggleGamepadModal();
                 break;
             case 'navigateSearch':
-                window.location = '#/search';
+                navigate('/search');
                 break;
             case 'navigateTabs': {
-                const routes = ['', 'discover', 'library', 'calendar', 'addons', 'settings'];
-                const index = key - 1;
-                if (index in routes) window.location = `#/${routes[index]}`;
+                const index = Number(key) - 1;
+                if (index >= 0 && index < NAVIGATE_TABS_ROUTES.length)
+                    navigate(NAVIGATE_TABS_ROUTES[index]);
                 break;
             }
             case 'navigateHistory':
-                combo === 0 ? window.history.back() : window.history.forward();
+                if (combo === 0) {
+                    goBack();
+                } else {
+                    navigate(1);
+                }
                 break;
         }
-    }, [toggleShortcutModal, toggleGamepadModal]);
-
-    onFileDrop(['application/x-bittorrent'], (file, buffer) => {
-        core.transport.dispatch({
-            action: 'StreamingServer',
-            args: {
-                action: 'CreateTorrent',
-                args: Array.from(new Uint8Array(buffer))
-            }
-        });
-    });
+    }, [toggleShortcutModal, toggleGamepadModal, changeInterfaceScale, navigate, goBack]);
 
     React.useEffect(() => {
-        let prevPath = window.location.hash.slice(1);
-        const onLocationHashChange = () => {
+        const prevPath = previousPathRef.current;
+        previousPathRef.current = locationPath;
+        if (prevPath !== locationPath) {
             core.transport.analytics({
                 event: 'LocationPathChanged',
                 args: { prevPath }
             });
-            prevPath = window.location.hash.slice(1);
-        };
-        window.addEventListener('hashchange', onLocationHashChange);
-        return () => {
-            window.removeEventListener('hashchange', onLocationHashChange);
-        };
-    }, []);
+        }
+    }, [locationPath, core.transport]);
 
     React.useEffect(() => {
         const onChromecastStateChange = () => {
@@ -101,41 +97,23 @@ const App = () => {
         };
         services.chromecast.on('stateChanged', onChromecastStateChange);
         services.chromecast.start();
+
         window.services = services;
         return () => {
             services.chromecast.stop();
             services.chromecast.off('stateChanged', onChromecastStateChange);
         };
-    }, []);
-
-    // Handle shell events
-    React.useEffect(() => {
-        const onOpenMedia = (data) => {
-            try {
-                const { protocol, hostname, pathname, searchParams } = new URL(data);
-                if (protocol === CONSTANTS.PROTOCOL) {
-                    if (hostname.length) {
-                        const transportUrl = `https://${hostname}${pathname}`;
-                        window.location.href = `#/addons?addon=${encodeURIComponent(transportUrl)}`;
-                    } else {
-                        window.location.href = `#${pathname}?${searchParams.toString()}`;
-                    }
-                }
-            } catch (e) {
-                console.error('Failed to open media:', e);
-            }
-        };
-
-        shell.on('open-media', onOpenMedia);
-
-        return () => {
-            shell.off('open-media', onOpenMedia);
-        };
-    }, []);
+    }, [services]);
 
     React.useEffect(() => {
         if (typeof profile.settings?.interfaceLanguage === 'string') {
             i18n.changeLanguage(profile.settings.interfaceLanguage);
+        }
+
+        if (typeof profile.settings?.interfaceTheme === 'string') {
+            themes.set(profile.settings.interfaceTheme);
+            const theme = themes.list().find(({ manifest }) => manifest.id === profile.settings.interfaceTheme);
+            document.documentElement.setAttribute('data-color-scheme', theme?.manifest.scheme ?? 'dark');
         }
 
         if (typeof profile.settings?.gamepadSupport === 'boolean') {
@@ -145,7 +123,7 @@ const App = () => {
         if (profile.settings?.quitOnClose && shell.state.windowClosed) {
             shell.send('quit');
         }
-    }, [profile.settings, shell.state.windowClosed]);
+    }, [profile.settings, i18n, shell]);
 
     React.useEffect(() => {
         const onWindowFocus = () => {
@@ -174,7 +152,26 @@ const App = () => {
                     action: 'PullNotifications'
                 }
             });
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'RemoteConfig',
+                    args: {
+                        action: 'Pull'
+                    }
+                }
+            });
         };
+
+        if (window.stremio_server_ipc_key) {
+            core.transport.dispatch({
+                action: 'StreamingServer',
+                args: {
+                    action: 'SetIpcKey',
+                    args: window.stremio_server_ipc_key,
+                },
+            });
+        }
 
         onWindowFocus();
         window.addEventListener('focus', onWindowFocus);
@@ -182,7 +179,7 @@ const App = () => {
         return () => {
             window.removeEventListener('focus', onWindowFocus);
         };
-    }, []);
+    }, [core.transport]);
 
     return (
         <ServicesProvider services={services}>
@@ -191,21 +188,21 @@ const App = () => {
                     <GamepadProvider enabled={gamepadSupportEnabled} onGuide={toggleGamepadModal}>
                         <ShortcutsProvider onShortcut={onShortcut}>
                             <FullscreenProvider>
-                                {
-                                    shortcutModalOpen && <ShortcutsModal onClose={closeShortcutsModal}/>
-                                }
-                                {
-                                    gamepadModalOpen && <GamepadModal onClose={closeGamepadModal}/>
-                                }
-                                <ServicesToaster />
-                                <DeepLinkHandler />
-                                <SearchParamsHandler />
-                                <UpdaterBanner className={styles['updater-banner-container']} />
-                                <RouterWithProtectedRoutes
-                                    className={styles['router']}
-                                    viewsConfig={routerViewsConfig}
-                                    onPathNotMatch={onPathNotMatch}
-                                />
+                                <DiscordProvider>
+                                    {
+                                        shortcutModalOpen && <ShortcutsModal onClose={closeShortcutsModal}/>
+                                    }
+                                    {
+                                        gamepadModalOpen && <GamepadModal onClose={closeGamepadModal}/>
+                                    }
+                                    <SearchParamsHandler />
+                                    <DeepLinkHandler />
+                                    <ShellOpenHandler />
+                                    <UpdaterBanner className={styles['updater-banner-container']} />
+                                    <ProfileSessionGate>
+                                        <ProtectedRoutes />
+                                    </ProfileSessionGate>
+                                </DiscordProvider>
                             </FullscreenProvider>
                         </ShortcutsProvider>
                     </GamepadProvider>

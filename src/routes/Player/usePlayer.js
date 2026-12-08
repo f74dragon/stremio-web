@@ -6,6 +6,7 @@ const { useModelState, useCoreSuspender } = require('stremio/common');
 
 const map = (player) => ({
     ...player,
+    introOutro: player.introOutro ?? null,
     metaItem: player.metaItem !== null && player.metaItem.type === 'Ready' ?
         {
             ...player.metaItem,
@@ -98,15 +99,26 @@ const usePlayer = (urlParams) => {
             }
         }, 'player');
     }, []);
+    const syncSubtitles = React.useCallback((args) => {
+        core.transport.dispatch({
+            action: 'Player',
+            args: {
+                action: 'SupporterSubtitlesAutoSync',
+                args,
+            }
+        }, 'player');
+    }, []);
     const timeChanged = React.useCallback((time, duration, device) => {
-        if (typeof time === 'number' && typeof duration === 'number' && typeof device === 'string') {
+        // live streams have no duration - report 0 instead of skipping the
+        // action, otherwise the library item is never updated while watching
+        if (typeof time === 'number' && typeof device === 'string') {
             core.transport.dispatch({
                 action: 'Player',
                 args: {
                     action: 'TimeChanged',
                     args: {
                         time: Math.max(0, Math.round(time)),
-                        duration: Math.max(0, Math.round(duration)),
+                        duration: typeof duration === 'number' ? Math.max(0, Math.round(duration)) : 0,
                         device,
                     }
                 }
@@ -171,7 +183,7 @@ const usePlayer = (urlParams) => {
         }, 'player');
     }, [player.streamState]);
 
-    return [player, videoParamsChanged, streamStateChanged, timeChanged, seek, pausedChanged, ended, nextVideo];
+    return [player, videoParamsChanged, streamStateChanged, timeChanged, seek, pausedChanged, ended, nextVideo, syncSubtitles];
 };
 
 module.exports = usePlayer;

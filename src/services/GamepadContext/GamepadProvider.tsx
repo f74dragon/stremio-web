@@ -48,8 +48,9 @@ const GamepadProvider = ({ enabled, onGuide, children }: GamepadProviderProps) =
         handlers.set(id, callback);
     }, []);
 
-    const off = useCallback((event: string, id: string) => {
+    const off = useCallback((event: string, id: string, callback?: (data?: string) => void) => {
         const handlersMap = eventHandlers.current.get(event);
+        if (callback && handlersMap?.get(id) !== callback) return;
         handlersMap?.delete(id);
         if (handlersMap?.size === 0) {
             eventHandlers.current.delete(event);
@@ -88,7 +89,6 @@ const GamepadProvider = ({ enabled, onGuide, children }: GamepadProviderProps) =
 
     const onGamepadConnected = useCallback((e: GamepadEvent) => {
         setControllerType(detectControllerType(e.gamepad));
-        // @ts-expect-error show() expects no arguments
         toast.show({
             type: 'info',
             title: t('GAMEPAD_CONNECTED'),
@@ -101,7 +101,6 @@ const GamepadProvider = ({ enabled, onGuide, children }: GamepadProviderProps) =
             (gp) => gp !== null
         ) as Gamepad[];
         setControllerType(remaining.length > 0 ? detectControllerType(remaining[0]) : 'generic');
-        // @ts-expect-error show() expects no arguments
         toast.show({
             type: 'info',
             title: t('GAMEPAD_DISCONNECTED'),

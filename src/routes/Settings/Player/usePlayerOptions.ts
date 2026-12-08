@@ -4,6 +4,7 @@ import { useCore } from 'stremio/core';
 import { CONSTANTS, languageNames, useLanguageSorting, usePlatform } from 'stremio/common';
 
 const LANGUAGES_NAMES: Record<string, string> = languageNames;
+const SUBTITLES_OFFSETS = Array.from({ length: 21 }, (_, i) => i * 5);
 
 const usePlayerOptions = (profile: Profile) => {
     const { t } = useTranslation();
@@ -37,6 +38,42 @@ const usePlayerOptions = (profile: Profile) => {
         }
     }), [profile.settings, sortedLanguageOptions]);
 
+    const secondarySubtitlesLanguageSelect = useMemo(() => ({
+        options: [
+            { value: null, label: t('NONE') },
+            ...sortedLanguageOptions
+        ],
+        value: profile.settings.secondarySubtitlesLanguage,
+        onSelect: (value: string) => {
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'UpdateSettings',
+                    args: {
+                        ...profile.settings,
+                        secondarySubtitlesLanguage: value
+                    }
+                }
+            });
+        }
+    }), [profile.settings, sortedLanguageOptions]);
+
+    const subtitlesHideOtherLangsToggle = useMemo(() => ({
+        checked: profile.settings.subtitlesHideOtherLangs,
+        onClick: () => {
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'UpdateSettings',
+                    args: {
+                        ...profile.settings,
+                        subtitlesHideOtherLangs: !profile.settings.subtitlesHideOtherLangs
+                    }
+                }
+            });
+        }
+    }), [profile.settings]);
+
     const subtitlesSizeSelect = useMemo(() => ({
         options: CONSTANTS.SUBTITLES_SIZES.map((size) => ({
             value: `${size}`,
@@ -54,6 +91,29 @@ const usePlayerOptions = (profile: Profile) => {
                     args: {
                         ...profile.settings,
                         subtitlesSize: parseInt(value, 10)
+                    }
+                }
+            });
+        }
+    }), [profile.settings]);
+
+    const subtitlesOffsetSelect = useMemo(() => ({
+        options: SUBTITLES_OFFSETS.map((offset) => ({
+            value: `${offset}`,
+            label: `${offset}%`
+        })),
+        value: `${profile.settings.subtitlesOffset}`,
+        title: () => {
+            return `${profile.settings.subtitlesOffset}%`;
+        },
+        onSelect: (value: string) => {
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'UpdateSettings',
+                    args: {
+                        ...profile.settings,
+                        subtitlesOffset: parseInt(value, 10)
                     }
                 }
             });
@@ -108,6 +168,22 @@ const usePlayerOptions = (profile: Profile) => {
         }
     }), [profile.settings]);
 
+    const subtitlesBoldToggle = useMemo(() => ({
+        checked: profile.settings.subtitlesBold,
+        onClick: () => {
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'UpdateSettings',
+                    args: {
+                        ...profile.settings,
+                        subtitlesBold: !profile.settings.subtitlesBold
+                    }
+                }
+            });
+        }
+    }), [profile.settings]);
+
     const subtitlesOutlineColorInput = useMemo(() => ({
         value: profile.settings.subtitlesOutlineColor,
         onChange: (value: string) => {
@@ -141,21 +217,25 @@ const usePlayerOptions = (profile: Profile) => {
         }
     }), [profile.settings, sortedLanguageOptions]);
 
-    const surroundSoundToggle = useMemo(() => ({
-        checked: profile.settings.surroundSound,
-        onClick: () => {
+    const secondaryAudioLanguageSelect = useMemo(() => ({
+        options: [
+            { value: null, label: t('NONE') },
+            ...sortedLanguageOptions
+        ],
+        value: profile.settings.secondaryAudioLanguage,
+        onSelect: (value: string) => {
             core.transport.dispatch({
                 action: 'Ctx',
                 args: {
                     action: 'UpdateSettings',
                     args: {
                         ...profile.settings,
-                        surroundSound: !profile.settings.surroundSound
+                        secondaryAudioLanguage: value
                     }
                 }
             });
         }
-    }), [profile.settings]);
+    }), [profile.settings, sortedLanguageOptions]);
 
     const seekTimeDurationSelect = useMemo(() => ({
         options: CONSTANTS.SEEK_TIME_DURATIONS.map((size) => ({
@@ -255,6 +335,22 @@ const usePlayerOptions = (profile: Profile) => {
         }
     }), [profile.settings]);
 
+    const playerLoadingStatisticsToggle = useMemo(() => ({
+        checked: profile.settings.playerLoadingStatistics === true,
+        onClick: () => {
+            core.transport.dispatch({
+                action: 'Ctx',
+                args: {
+                    action: 'UpdateSettings',
+                    args: {
+                        ...profile.settings,
+                        playerLoadingStatistics: !profile.settings.playerLoadingStatistics
+                    }
+                }
+            });
+        }
+    }), [core.transport, profile.settings]);
+
     const bingeWatchingToggle = useMemo(() => ({
         checked: profile.settings.bingeWatching,
         onClick: () => {
@@ -271,8 +367,8 @@ const usePlayerOptions = (profile: Profile) => {
         }
     }), [profile.settings]);
 
-    const playInBackgroundToggle = useMemo(() => ({
-        checked: profile.settings.playInBackground,
+    const showClockToggle = useMemo(() => ({
+        checked: profile.settings.showClockInPlayer,
         onClick: () => {
             core.transport.dispatch({
                 action: 'Ctx',
@@ -280,71 +376,7 @@ const usePlayerOptions = (profile: Profile) => {
                     action: 'UpdateSettings',
                     args: {
                         ...profile.settings,
-                        playInBackground: !profile.settings.playInBackground
-                    }
-                }
-            });
-        }
-    }), [profile.settings]);
-
-    const hardwareDecodingToggle = useMemo(() => ({
-        checked: profile.settings.hardwareDecoding,
-        onClick: () => {
-            core.transport.dispatch({
-                action: 'Ctx',
-                args: {
-                    action: 'UpdateSettings',
-                    args: {
-                        ...profile.settings,
-                        hardwareDecoding: !profile.settings.hardwareDecoding
-                    }
-                }
-            });
-        }
-    }), [profile.settings]);
-
-    const videoModeSelect = useMemo(() => ({
-        options: [
-            {
-                value: null,
-                label: t('SETTINGS_VIDEO_MODE_DEFAULT'),
-            },
-            {
-                value: 'legacy',
-                label: t('SETTINGS_VIDEO_MODE_LEGACY'),
-            }
-        ],
-        value: profile.settings.videoMode,
-        title: () => {
-            return profile.settings.videoMode === 'legacy' ?
-                t('SETTINGS_VIDEO_MODE_LEGACY')
-                :
-                t('SETTINGS_VIDEO_MODE_DEFAULT');
-        },
-        onSelect: (value: string | null) => {
-            core.transport.dispatch({
-                action: 'Ctx',
-                args: {
-                    action: 'UpdateSettings',
-                    args: {
-                        ...profile.settings,
-                        videoMode: value,
-                    }
-                }
-            });
-        }
-    }), [profile.settings]);
-
-    const pauseOnMinimizeToggle = useMemo(() => ({
-        checked: profile.settings.pauseOnMinimize,
-        onClick: () => {
-            core.transport.dispatch({
-                action: 'Ctx',
-                args: {
-                    action: 'UpdateSettings',
-                    args: {
-                        ...profile.settings,
-                        pauseOnMinimize: !profile.settings.pauseOnMinimize,
+                        showClockInPlayer: !profile.settings.showClockInPlayer
                     }
                 }
             });
@@ -353,22 +385,24 @@ const usePlayerOptions = (profile: Profile) => {
 
     return {
         subtitlesLanguageSelect,
+        secondarySubtitlesLanguageSelect,
+        subtitlesHideOtherLangsToggle,
         subtitlesSizeSelect,
+        subtitlesOffsetSelect,
         subtitlesTextColorInput,
         subtitlesBackgroundColorInput,
         subtitlesOutlineColorInput,
+        subtitlesBoldToggle,
         assSubtitlesStylingToggle,
         audioLanguageSelect,
-        surroundSoundToggle,
+        secondaryAudioLanguageSelect,
         seekTimeDurationSelect,
         seekShortTimeDurationSelect,
         playInExternalPlayerSelect,
         nextVideoPopupDurationSelect,
         bingeWatchingToggle,
-        playInBackgroundToggle,
-        hardwareDecodingToggle,
-        videoModeSelect,
-        pauseOnMinimizeToggle,
+        showClockToggle,
+        playerLoadingStatisticsToggle,
     };
 };
 

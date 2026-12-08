@@ -22,12 +22,28 @@ const manifest = { id: 'org.customstremio.qa', version: '1.0.0', name: 'Local QA
     types: ['series'], resources: ['meta', 'stream'], catalogs: [], idPrefixes: ['qa-health'] };
 const fixtureServer = http.createServer((request, response) => {
     response.setHeader('Access-Control-Allow-Origin', '*');
+    if (request.url.endsWith('/player.webm')) {
+        response.setHeader('Content-Type', 'video/webm');
+        response.end(fs.readFileSync(path.join(root, 'tests/fixtures/player.webm')));
+        return;
+    }
+    if (request.url.endsWith('.mp4')) {
+        const media = Buffer.alloc(32768, 0x5a);
+        response.setHeader('Content-Type', 'video/mp4');
+        response.setHeader('Content-Length', media.length);
+        response.end(request.method === 'HEAD' ? undefined : media);
+        return;
+    }
     response.setHeader('Content-Type', 'application/json');
     const body = request.url.includes('/meta/') ? { meta: { id: 'qa-health', type: 'series', name: 'Size visibility fixture',
-        description: 'Synthetic title for checking size badges in a narrow sidebar.', videos: [{ id: 'qa-health:1:1', title: 'The long filename episode', season: 1, episode: 1, released: '2020-01-01T00:00:00.000Z' }] } } :
+        description: 'Synthetic title for checking size badges in a narrow sidebar.', videos: [
+            { id: 'qa-health:1:1', title: 'The long filename episode', season: 1, episode: 1, released: '2020-01-01T00:00:00.000Z' },
+            { id: 'qa-health:1:2', title: 'The second episode', season: 1, episode: 2, released: '2020-01-02T00:00:00.000Z' }
+        ] } } :
         request.url.includes('/stream/') ? { streams: [
             { name: 'Local QA 1080p', title: `${'A.very.long.release.filename.'.repeat(12)}\n💾 12.5 GB`, url: `http://127.0.0.1:${fixtureServer.address().port}/media.mp4`, behaviorHints: { videoSize: 12.5 * 1024 ** 3 } },
-            { name: 'Local QA 720p', title: 'An addon that does not report a size', url: `http://127.0.0.1:${fixtureServer.address().port}/unknown.mp4` }
+            { name: 'Local QA 720p', title: 'An addon that does not report a size', url: `http://127.0.0.1:${fixtureServer.address().port}/unknown.mp4` },
+            { name: 'Local QA player', title: 'Synthetic three-second video', url: `http://127.0.0.1:${fixtureServer.address().port}/player.webm` }
         ] } : manifest;
     response.end(JSON.stringify(body));
 });
@@ -63,6 +79,15 @@ app.whenReady().then(async () => {
         await fixtureReady;
         const window = BrowserWindow.getAllWindows()[0];
         assert(window, 'Main window exists');
+        report.rendererErrors = [];
+        report.unhandledRendererErrors = [];
+        window.webContents.on('console-message', (event) => {
+            if (event.message) {
+                if (/Uncaught.*Error/.test(event.message)) report.unhandledRendererErrors.push(event.message);
+                report.rendererErrors.push(event.message);
+                report.rendererErrors = report.rendererErrors.slice(-40);
+            }
+        });
         const preferences = window.webContents.getLastWebPreferences();
         assert.equal(preferences.nodeIntegration, false);
         assert.equal(preferences.contextIsolation, true);
@@ -82,6 +107,12 @@ app.whenReady().then(async () => {
         report.core = true;
         report.offline = true;
         await window.webContents.executeJavaScript('window.core.getState(\'ctx\')');
+        await window.webContents.executeJavaScript(`(async () => {
+            const ctx = await window.core.getState('ctx');
+            for (const addon of ctx.profile.addons.filter(addon => addon.manifest.id === 'org.customstremio.qa')) {
+                await window.core.dispatch({ action: 'Ctx', args: { action: 'UninstallAddon', args: addon } });
+            }
+        })()`);
         await window.webContents.executeJavaScript('location.hash = \'#/downloads\'');
         const downloadsDeadline = Date.now() + 15000;
         while (Date.now() < downloadsDeadline) {
@@ -142,12 +173,62 @@ app.whenReady().then(async () => {
         assert.equal(addonError, null, `Local fixture addon installs: ${addonError}`);
         await window.webContents.executeJavaScript('location.hash = \'#/metadetails/series/qa-health/qa-health:1:1\'');
         await waitForText('12.5 GB');
+        await new Promise((resolve) => setTimeout(resolve, 350));
         const badges = await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label^="File size:"]')).map(element => {
             const box = element.getBoundingClientRect(); return { label: element.innerText, visible: box.width > 0 && box.right <= innerWidth && element.scrollWidth <= element.clientWidth + 1 };
         })`);
         assert(badges.some((item) => item.label === '12.5 GB' && item.visible), 'Long filenames cannot clip the independent file size');
         assert(badges.some((item) => item.label === 'Size unknown' && item.visible), 'Missing sizes are explicit');
         fs.writeFileSync(path.join(qa, 'native-source-size-narrow.png'), (await window.webContents.capturePage()).toPNG());
+        await click('Download');
+        let downloaded;
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const records = await window.webContents.executeJavaScript('fetch(window.customStremioDesktop.backendBaseUrl + \'/downloads\').then(r => r.json())');
+            downloaded = records.items?.find((record) => record.metaId === 'qa-health' && record.status === 'completed');
+            if (downloaded) break;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        assert(downloaded, 'New title UI creates and completes a download');
+        assert.equal(downloaded.videoId, 'qa-health:1:1', 'Selected episode identity reaches the backend');
+        assert(path.resolve(downloaded.localPath).startsWith(path.resolve(process.env.CUSTOM_STREMIO_DOWNLOAD_DIR) + path.sep));
+        assert.deepEqual(fs.readFileSync(downloaded.localPath), Buffer.alloc(32768, 0x5a));
+        await waitForText('Play download');
+        report.titleDownloadRoundTrip = true;
+        await click('Select episodes to download');
+        await click('Select all');
+        await click('Find sources for 2 episodes');
+        await waitForText('Cancel batch');
+        assert(await window.webContents.executeJavaScript('!!sessionStorage.getItem(\'customStremio.batchDownloadSession\')'), 'Episode draft persists during selection');
+        await click('Cancel batch');
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        assert.equal(await window.webContents.executeJavaScript('sessionStorage.getItem(\'customStremio.batchDownloadSession\')'), null);
+        report.episodeSelection = true;
+        const removed = await window.webContents.executeJavaScript(`fetch(window.customStremioDesktop.backendBaseUrl + '/downloads/${downloaded.id}/media', { method: 'DELETE' }).then(r => r.ok)`);
+        assert.equal(removed, true, 'Fixture download is safely cleaned up');
+        assert.equal(fs.existsSync(downloaded.localPath), false);
+        window.setSize(1280, 840);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        fs.writeFileSync(path.join(qa, 'native-title-wide.png'), (await window.webContents.capturePage()).toPNG());
+        await window.webContents.executeJavaScript('location.hash = \'#/metadetails/series/qa-health/qa-health:1:1\'');
+        await waitForText('Local QA player');
+        assert.equal(await window.webContents.executeJavaScript(`(() => {
+            const card = Array.from(document.querySelectorAll('article')).find(item => item.innerText.includes('Local QA player'));
+            const link = card?.querySelector('a[href*="/player/"]');
+            if (!link) return false;
+            link.click(); return true;
+        })()`, true), true, 'Upstream play control opens the browser player');
+        let playable = false;
+        for (let attempt = 0; attempt < 100; attempt++) {
+            playable = await window.webContents.executeJavaScript('Array.from(document.querySelectorAll(\'video\')).some(video => video.readyState >= 2 && video.videoWidth === 160 && video.currentTime > 0.2)');
+            if (playable) break;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        assert(playable, 'Updated video engine decodes and plays the synthetic fixture');
+        report.browserPlayback = true;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.deepEqual(report.unhandledRendererErrors, [], 'Renderer has no unhandled runtime or worker cloning errors');
+        fs.writeFileSync(path.join(qa, 'native-player.png'), (await window.webContents.capturePage()).toPNG());
+        await window.webContents.executeJavaScript('location.hash = \'#/downloads\'');
         await window.webContents.executeJavaScript(`window.core.dispatch({ action: 'Ctx', args: { action: 'UninstallAddon', args: ${JSON.stringify(addon)} } })`);
         report.sourceSize = true;
         window.setSize(1280, 840);
@@ -245,6 +326,11 @@ app.whenReady().then(async () => {
         }
     } catch (error) {
         const failedWindow = BrowserWindow.getAllWindows()[0];
+        if (failedWindow && !failedWindow.isDestroyed()) {
+            report.failedPage = await failedWindow.webContents.executeJavaScript(`(async () => ({
+                text: document.body.innerText, href: location.href, meta: await window.core?.getState('meta_details')
+            }))()`).catch(() => null);
+        }
         if (failedWindow && !failedWindow.isDestroyed()) fs.writeFileSync(path.join(qa, 'native-failure.png'), (await failedWindow.webContents.capturePage()).toPNG());
         stop(error);
     }

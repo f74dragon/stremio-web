@@ -2,10 +2,94 @@
 
 ## December 8, 2026: v6.2.0 migration plan
 
-Status: **Planned; implementation has not started.** The user requested a full
-plan and will start execution later. This planning pass fetched a fixed official
-release for inspection and edits documentation only. No merge, dependency
-installation, Core rebuild, app build, or installation was performed.
+Status: **Implemented as an alpha.5 candidate; acceptance pending.** Authorized
+December 8, 2026. The alpha.4 source is pushed as
+annotated tag `custom-stremio-alpha.4-fallback-2026-12-08`; a verified Git bundle,
+signed update manifest, installer and checksums are saved in
+`.core-build/backups/pre-upstream-2026-12-08/`. The installed alpha.2 and its data
+remain untouched. Work is on `codex/upstream-v6.2.0` in this checkout.
+
+Baseline: 56 suites / 416 tests, lint, distributed Core smoke and isolated alpha.4
+packaged runtime passed. The integrated candidate passes 57 suites / 424 tests,
+TypeScript, lint (zero errors; inherited upstream warnings remain), frozen Windows
+dependency installation, browser/desktop production builds, and packaged runtime.
+The Core build passes 428 Rust unit tests, 2 additional tests and 18 doctests.
+The following execution record supersedes the planning baseline below.
+
+### Execution record and remaining acceptance
+
+- Integrated the exact target release with Git ancestry retained on
+  `codex/upstream-v6.2.0`. `development` remains the pre-migration source until
+  acceptance passes. No binaries are published, no installer has been run over
+  the real installation, and installed alpha.2/profile/download data are untouched.
+- Adopted the upstream Details, router, profiles, player and Settings foundation;
+  custom source search/sort/filter, preferred addon, provider checks/cancel,
+  persistent downloads, episode selection, health, history, and file-size badges
+  are attached to that interface. The fork's manager is the single Downloads route.
+- Ported Core to `0.69.5-custom.1`, including account-owner validation for external
+  playback observations. Legacy unowned observations remain local resume data and
+  require a new playback launch before account sync. Profile/PIN changes stop the
+  custom poller; locked profiles no longer bypass the gate through Downloads.
+- Added a privacy patch: Core network errors no longer log account request bodies
+  or addon URLs. Core provenance records both overlays. A synthetic old-Core
+  storage fixture loads in the new Core with its Continue Watching state intact;
+  this is not proof that every newer store can be safely downgraded.
+- Kept Node 24.19.0, Electron 45.0.0 and the existing personal signing identity.
+  Adopted pnpm 11.8.0. Exact non-registry HLS/subtitle dependencies are local pins
+  with source hashes/licenses, rather than disabling pnpm's transitive-source
+  checks. Only Electron's reviewed install build is allowed.
+- Packaged checks use isolated profiles/media and synthetic providers: actual
+  single-title UI download and exact bytes/episode identity, batch selection and
+  cancellation, new video-engine fixture decode, readable sizes at 840px, health
+  and limited resets, authenticated backend/IPC boundaries, tray/second instance,
+  crash recovery, service restart, close-to-quit, and app relaunch. Native captures
+  of Details, source cards, health and player were inspected. Missing fixture art
+  and blocked external services are deliberate test conditions.
+- Production builds retain two bundle-size warnings; lint retains inherited
+  warnings. Remote CI is not yet verified. The official native mpv/shell features
+  are not emulated by Electron; real subtitles/language preferences, Live TV,
+  Supporter-only and account-dependent features require attended acceptance.
+- **Open gates:** real provider/account/MPC-HC and second-client sync (including
+  rewind, completion, next episode and profile switches); installed alpha.4 to
+  alpha.5 upgrade and forced-failure recovery in a disposable Windows environment;
+  then installed-version/health/media retention confirmation. Earlier alpha.2/3
+  updater acceptance is historical evidence, not a rerun for this candidate.
+  This machine has a real installation and no disposable Windows sandbox; the
+  registration-test guard must not be bypassed. Do not merge to `development`
+  or call this fully accepted until these gates pass.
+
+### Using the maintenance tools
+
+```powershell
+pnpm upstream:check
+pnpm upstream:plan -- --tag v6.2.0
+pnpm upstream:verify
+# Optional rebuild/native checks (Docker/Windows required respectively):
+pnpm upstream:verify -- --core --native
+```
+
+`upstream:check` only looks up public official release metadata. `upstream:plan`
+validates the fixed published tag, fetches a scoped inspection ref, and writes an
+ignored comparison report under `.core-build/`; it preserves branch, files and
+index, including a dirty checkout. Offline/rate-limit/bad-tag/no-update/new-release
+and dirty-tree cases are covered by tests. Neither command merges, installs or
+restarts anything. `upstream:verify` runs the regression/build checks and deliberately
+excludes installer-registration tests. `pnpm desktop:update` remains the clean,
+committed-source signed local bundle build. Keep the manifest and setup adjacent;
+an app update is imported and restarted deliberately rather than applied on Quit.
+
+### Recovering this migration
+
+The pushed fallback tag points to source
+`9d1025f5b2a245a3e14183d1a26a647d147ed3d0`. Local
+`.core-build/backups/pre-upstream-2026-12-08/source.bundle` has passed
+`git bundle verify`; the adjacent alpha.4 setup, signed manifest and checksums are
+also retained. Inspect the tag or create a recovery branch from it rather than
+resetting current work. This source/installer backup is **not** a snapshot of the
+user's live profile/media. Before deliberate installation, retain the updater's
+matching app/data backup. After newer Core writes profile data, restore a matching
+app/profile/store pair if recovery is needed; never force a downgrade into those
+newer stores. Ordinary personal update validation rejects version downgrades.
 
 ### Target and verified comparison
 
@@ -25,7 +109,7 @@ installation, Core rebuild, app build, or installation was performed.
 The 25 overlapping paths include deleted/replaced paths; this is **not** a merge
 conflict count. The machine-readable inspection is in ignored
 `.core-build/upstream-v6.2.0-planning-audit.json`. Counts describe the source
-baseline above, not later documentation commits. No trial merge has been run.
+baseline above, not the completed integration or later documentation commits.
 
 The target [package metadata](https://github.com/Stremio/stremio-web/blob/v6.2.0/package.json)
 and fetched source establish these changes:
@@ -206,7 +290,7 @@ clipping/duplicate navigation; security/capability boundaries remain enforced.
 
 #### 5. Add a repeatable upstream maintenance workflow
 
-Proposed implementation, to be built after the migration works:
+Implemented commands (the original gate specification is retained here):
 
 - `desktop/upstream-baseline.json`: record schema version, official repository,
   integrated tag and full commit, Core provenance/custom overlay identity, and

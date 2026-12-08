@@ -5,7 +5,9 @@ const PropTypes = require('prop-types');
 const classnames = require('classnames');
 const { useTranslation } = require('react-i18next');
 const { useCore } = require('stremio/core');
-const { usePlatform, useToast } = require('stremio/common');
+const { usePlatform, useProfile, useToast, useStreamingServer } = require('stremio/common');
+const { default: ensureVideoDownloadUrl } = require('stremio/common/ensureVideoDownloadUrl');
+const { default: usePlayOnDevice } = require('../usePlayOnDevice');
 const Option = require('./Option');
 const styles = require('./styles');
 
@@ -14,18 +16,24 @@ const OptionsMenu = React.memo(React.forwardRef(({ className, stream, playbackDe
     const core = useCore();
     const platform = usePlatform();
     const toast = useToast();
-    const [streamingUrl, downloadUrl, magnetUrl] = React.useMemo(() => {
+    const profile = useProfile();
+    const streamingServer = useStreamingServer();
+    const { streamingUrl, playOnDevice } = usePlayOnDevice(stream);
+    const [downloadUrl, magnetUrl] = React.useMemo(() => {
         return stream !== null ?
             stream.deepLinks &&
             stream.deepLinks.externalPlayer &&
             [
-                stream.deepLinks.externalPlayer.streaming,
-                stream.deepLinks.externalPlayer.download,
+                ensureVideoDownloadUrl(stream.deepLinks.externalPlayer.download, [
+                    streamingServer.baseUrl,
+                    streamingServer.remoteUrl,
+                    streamingServer.selected?.transportUrl,
+                ]),
                 stream.deepLinks.externalPlayer.magnet,
             ]
             :
-            [null, null, null];
-    }, [stream]);
+            [null, null];
+    }, [stream, streamingServer.baseUrl, streamingServer.remoteUrl, streamingServer.selected?.transportUrl]);
     const externalDevices = React.useMemo(() => {
         return playbackDevices.filter(({ type }) => type === 'external');
     }, [playbackDevices]);
@@ -57,6 +65,23 @@ const OptionsMenu = React.memo(React.forwardRef(({ className, stream, playbackDe
                 });
         }
     }, [streamingUrl, downloadUrl]);
+
+    const onDownloadVideoButtonClick = React.useCallback(() => {
+        if (profile.features.downloads && streamingServer.ipcKey !== null) {
+            core.transport.dispatch({
+                action: 'StreamingServer',
+                args: {
+                    action: 'AddDownload',
+                    args: downloadUrl,
+                }
+            });
+        } else {
+            if (downloadUrl) {
+                platform.openExternal(downloadUrl);
+            }
+        }
+    }, [downloadUrl, profile.features.downloads, streamingServer.ipcKey]);
+
     const onCopyMagnetButtonClick = React.useCallback(() => {
         if (magnetUrl) {
             navigator.clipboard.writeText(magnetUrl)
@@ -79,30 +104,11 @@ const OptionsMenu = React.memo(React.forwardRef(({ className, stream, playbackDe
                 });
         }
     }, [magnetUrl]);
-    const onDownloadVideoButtonClick = React.useCallback(() => {
-        if (downloadUrl) {
-            platform.openExternal(downloadUrl);
-        }
-    }, [downloadUrl]);
 
     const onDownloadSubtitlesClick = React.useCallback(() => {
         subtitlesTrackUrl && platform.openExternal(subtitlesTrackUrl);
     }, [subtitlesTrackUrl]);
 
-    const onExternalDeviceRequested = React.useCallback((deviceId) => {
-        if (streamingUrl) {
-            core.transport.dispatch({
-                action: 'StreamingServer',
-                args: {
-                    action: 'PlayOnDevice',
-                    args: {
-                        device: deviceId,
-                        source: streamingUrl,
-                    }
-                }
-            });
-        }
-    }, [streamingUrl]);
     const onMouseDown = React.useCallback((event) => {
         event.nativeEvent.optionsMenuClosePrevented = true;
     }, []);
@@ -161,7 +167,7 @@ const OptionsMenu = React.memo(React.forwardRef(({ className, stream, playbackDe
                         label={t('PLAYER_PLAY_IN', { device: name })}
                         deviceId={id}
                         disabled={stream === null}
-                        onClick={onExternalDeviceRequested}
+                        onClick={playOnDevice}
                     />
                 ))
             }

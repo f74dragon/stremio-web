@@ -14,23 +14,23 @@
 - Real downloads, MPC-HC launching, and verified playback telemetry use the local backend/native integration layer.
 - Account playback sync uses a narrow, tested Core extension because the pinned upstream action surface cannot accept external position/duration. Its source overlay and reproducible build are in `core-patches/` and `scripts/`.
 
-## Planned Architecture
+## Current Architecture
 
-`Modified stremio-web UI + pinned custom Core -> local backend -> downloader/filesystem/MPC-HC -> Windows desktop packaging next`
+`Stremio Web 6.2.0 + pinned custom Core -> authenticated local backend -> downloader/filesystem/MPC-HC`, packaged in the personal Electron Windows app with signed local update bundles.
 
 ## Important Files / Areas
 
-- `src/routes/MetaDetails/MetaDetails.js`: Main meta details route. Chooses whether to show `VideosList` or `StreamsList`, loads meta details via `useMetaDetails`, and wires library/watched actions.
-- `src/routes/MetaDetails/useMetaDetails.js`: Loads the `MetaDetails` model using `metaPath` and optional `streamPath`; converts released dates into `Date` objects.
-- `src/routes/MetaDetails/StreamsList/StreamsList.js`: Builds the stream list UI, groups ready stream results by addon transport URL, supports addon filtering, and flattens filtered streams for rendering.
-- `src/routes/MetaDetails/StreamsList/Stream/Stream.js`: Renders a playable stream entry and exposes existing deep-link related actions like play/copy stream/copy download link.
-- `src/routes/MetaDetails/VideosList/VideosList.js`: Renders the episode/video list, season selection, search, watched toggles, and navigation into per-video stream view.
-- `src/components/MetaPreview/MetaPreview.js`: Renders meta header details and actions such as trailer, library toggle, watched toggle, and share.
-- `src/components/MainNavBars/MainNavBars.tsx`: Shared app shell navigation for major routes.
-- `src/App/routerViewsConfig.js`: Top-level route-to-view mapping; confirms `MetaDetails`, `Settings`, `Player`, and other route entrypoints.
-- `src/common/routesRegexp.js`: Central route patterns, including `metadetails`, `settings`, and `player`.
-- `src/routes/Settings/Settings.tsx`: Settings page container using `MainNavBars`; useful later if custom app settings are needed.
-- `src/routes/index.js`: Exports route components used by `routerViewsConfig`.
+- `src/routes/Details/Details.tsx` and `useDetails.ts`: Current upstream title model, hero, episodes and source integration.
+- `src/customStremio/components/TitleSources/`: Preferred-addon ordering, source search/sort/filter, provider checks/cancel and custom download controls over upstream stream cards.
+- `src/customStremio/useTitleDownloads.js`: Title records, saved batch draft, episode navigation and sequential batch-source selection.
+- `src/routes/Details/Streams/Stream.tsx`: Upstream playable stream presentation, readable independent size badges and host capability checks.
+- `src/routes/Downloads/CustomDownloads.js`: Single persistent local Downloads library, history, settings and connection health.
+- `src/App/ProfileSessionGate.tsx`: Profile/PIN gating and app-wide playback poller lifetime.
+- `src/customStremio/externalPlaybackSync.js`, `core-patches/`: Profile-owned MPC-HC progress through the vendored Core action.
+- `src/router/routerPaths.tsx`, `src/components/MainNavBars/`: React Router routes and navigation.
+- `src/routes/Settings/Settings.tsx`: Upstream application settings; local download settings remain in Downloads.
+- `local-backend/`, `desktop/`: Authenticated transfer/player service, Electron lifecycle and personal updater.
+- `desktop/upstream-baseline.json`, `scripts/upstream-maintenance.cjs`: Fixed source baseline and on-demand official update inspection.
 
 Notes:
 
@@ -50,6 +50,16 @@ Notes:
 9. Add MPC-HC launch support
 10. Add watched/unwatched integration
 11. Package as Windows app
+
+## December 8: v6.2.0 candidate implementation
+
+- Authorized v6.2.0 integration on `codex/upstream-v6.2.0`. Fallback source pushed as `custom-stremio-alpha.4-fallback-2026-12-08`; verified bundle and signed alpha.4 setup copied under `.core-build/backups/pre-upstream-2026-12-08/`.
+- Retested baseline: 56 suites / 416 tests, lint, Core WASM and isolated packaged runtime passed. Installed alpha.2 and real data are unchanged.
+- Integrated the fixed official v6.2.0 source and new Details/router/player/profile architecture. Preserved the single custom Downloads route, source controls/provider checks, batch selection, history, health/recovery, alternate copies and desktop lifecycle.
+- Ported Core to 0.69.5-custom.1 with session-owner validation and request-log privacy. Unowned legacy observations remain local resume data; new launches establish account-sync ownership. Locked profiles gate Downloads/settings and stop background sync.
+- Verified: 57 suites / 424 tests, TypeScript, lint (zero errors; inherited warnings), frozen Windows install, browser/desktop production builds, distributed WASM and old-to-new synthetic Core storage. Core rebuild: 428 Rust unit tests, 2 additional tests and 18 doctests. Isolated packaged checks cover actual UI download bytes/episode identity, batch selection/cancel, synthetic video decoding, source-size layout, health/resets, IPC/auth, tray, crash/restart and shutdown.
+- Added `pnpm upstream:check`, `upstream:plan -- --tag <tag>` and `upstream:verify` (optional `--core --native`), fixed baseline metadata, pinned media archives/licenses and personal-only CI restrictions. Inspection does not alter source or install updates.
+- Delivery target: personal alpha.5 signed local candidate from a clean source commit. Keep on the integration branch until attended and disposable installed-upgrade acceptance below passes. No public binary publication or automatic installation. See [execution and recovery details](CUSTOM_STREMIO_UPSTREAM_UPDATES.md).
 
 ## Current Status
 
@@ -78,13 +88,25 @@ Notes:
 
 ## Next Recommended Step
 
-December 8 planning is complete for a fixed upstream v6.2.0 catch-up. The user asked
-to plan now and execute later; do not start the integration until instructed.
-The detailed scope, source comparison, phase gates, recovery strategy, and future
-maintenance commands are in [the upstream update plan](CUSTOM_STREMIO_UPSTREAM_UPDATES.md#december-8-2026-v620-migration-plan).
-When started, first capture/retest alpha.4 and work on an isolated integration branch.
+Finish v6.2.0 candidate acceptance before merging `codex/upstream-v6.2.0` into
+`development` or replacing the real installation. The candidate's automated checks
+pass; the installed alpha.2 and real downloads have not been changed.
 
-Phase 5: use the installed personal app for live account/addon playback, movie/episode MPC-HC and second-client sync, plus ordinary close/tray/Quit and download interruption/resume acceptance. Phase 4 local signed updates and actual A-to-B/recovery checks pass. The app is only for the user's personal use: public distribution, publishing, publisher certificates, and release feeds are outside scope. Keep unattended installation disabled. Source maintenance remains a separate reviewed workflow.
+1. In a disposable Windows environment, validate installed alpha.4 → alpha.5 and
+   forced-failure recovery with synthetic profile, provider state, history and
+   partial/completed media. This machine's real-installation test guard stays on.
+2. Attend a real account/addon/MPC-HC and second-client session: progress, rewind,
+   completion, next episode, sign-out/profile/PIN changes and service restart.
+   Check real subtitle/language, Live TV and eligible account features separately;
+   official native-shell-only controls are not provided by Electron/MPC-HC.
+3. Record the results, merge the accepted source, then deliberately import the
+   signed local update and confirm installed version/health and retained media.
+   Keep matching app/data recovery backups; source tags alone do not back up data.
+
+The pushed alpha.4 fallback tag and verified local bundle/setup remain available.
+Earlier alpha.2/3 updater acceptance is not a substitute for this Core migration's
+installed acceptance. Remote CI status is unverified. Personal use only: no public
+binary publishing, feeds or unattended installation.
 
 ## October 25: Windows Release Foundation (Phase 1)
 
@@ -111,15 +133,15 @@ Phase 5: use the installed personal app for live account/addon playback, movie/e
 - Completed: implementation commit `5a78392c05bc655bcd212ba3bc6e83988068193d` was pushed to `origin/development`. `pnpm verify:release --require-clean` passes on the committed source. The earlier 50-suite / 390-test, lint, and production-build results remain the local validation baseline; remote CI results are not yet verified.
 - Fixed the Build workflow to install the backend's locked dependencies before its new integration test, use a frozen frontend lockfile, and run the clean-source release-foundation check. A normal source push does not create a Windows installer release; Phase 2 remains next.
 
-## December 8: Upstream v6.2.0 Catch-up Plan
+## December 8: Upstream v6.2.0 planning record (superseded by execution above)
 
-- Status: Planning completed; implementation deferred at the user's request. Only the tracker and upstream-maintenance document were edited. A fixed official release was fetched to an inspection ref without merging, changing dependencies, or installing anything.
+- Original planning checkpoint: documentation-only work was saved in `06dc8d7`. The user subsequently authorized backup and implementation; the current candidate/acceptance status above is authoritative.
 - Target: official `v6.2.0`, commit `a3ce992e32a6317be6e6cfb4269fe4dc108016b6`, against fork baseline `9d1025f5b2a245a3e14183d1a26a647d147ed3d0` / personal alpha.4. The comparison has 50 fork-only and 1,763 upstream-only commits, 946 upstream-changed paths from the shared ancestor, and 25 paths changed on both sides. These are inspection counts, not trial-merge conflict counts.
 - Reviewed: target Core `0.69.5`, video `0.3.0`, React Router `6.30.0`, pnpm `11.8.0`, replacement `Details` UI, upstream Downloads, and profile/PIN gating. The current custom Core is `0.58.0-custom.1`; a native external-player callback alone does not prove equivalence with the background MPC-HC sync contract.
 - Planned phases: capture/retest recovery baseline; integrate foundation/dependencies; verify/port Core and profile-safe playback; carry custom downloads into the new UI; verify applicable features/desktop capabilities/visual quality; add on-demand upstream check/comparison tooling; complete automated and attended acceptance, then build a signed personal update. Expected next desktop version is alpha.5 if still unused when execution starts.
 - Decisions: use upstream's new interface with focused custom adapters; one intentional Downloads flow; preserve alternate copies, debrid checks/cancel, batch selection, history, size badges, health/recovery, tray/quit preferences, and the personal update identity. Keep native-only and Supporter-dependent capabilities accurate. Prevent locked-profile Downloads bypass from exposing settings/destructive/account-sync actions, and prevent external progress crossing profiles.
 - Recovery/delivery: keep the installed app and real data undisturbed during development; use isolated fixtures and a disposable Windows environment for installed upgrade tests. Preserve source plus matching app/profile/store backups. No public distribution, binary uploads, automatic source merges, or unattended installation is planned.
-- Plan-only verification: target/source comparison and document links checked; no product tests or builds rerun because executable source was not changed. Detailed gates and unresolved technical questions are recorded in `CUSTOM_STREMIO_UPSTREAM_UPDATES.md`; execute only after the user starts the work.
+- At that planning checkpoint only the target/source comparison and document links were checked. The subsequent execution results and still-open gates are recorded above and in `CUSTOM_STREMIO_UPSTREAM_UPDATES.md`.
 
 ## November 19: Download Recovery, Health, and Source Sizes
 
@@ -235,7 +257,7 @@ Phase 5: use the installed personal app for live account/addon playback, movie/e
 
 - The user accepted the live playback/sync flow after testing. Preserve the movie/episode, rewind, account, offline, and native-player scenarios in the desktop release checklist; the user did not supply an individual result for every checklist item.
 - Finish Milestone 11 installed-app acceptance: live account/addon playback, movie/episode MPC-HC and second-client sync, close/tray/Quit, and real download interruption/resume. Launcher, per-user installer, persistence/recovery, and signed local updates are implemented and tested with isolated fixtures. Address findings from ordinary use before closing the milestone.
-- Figure out how to add updates from the actual upstream Stremio repositories. Follow the reviewed source-maintenance workflow in `CUSTOM_STREMIO_UPSTREAM_UPDATES.md`: merge/rebase deliberately, review/reapply the narrow Core extension when upstream Core changes, rebuild the vendored package, and run regression checks. Personal app delivery uses signed local bundles; upstream code is not adopted automatically.
+- Upstream source maintenance is implemented: fixed v6.2.0 candidate, baseline metadata and on-demand `upstream:check` / `upstream:plan` / `upstream:verify`. Complete the candidate's attended/installed acceptance, then use this workflow for later releases. Core changes still require deliberate overlay review/rebuild. Personal delivery uses signed local bundles; source is not adopted automatically.
 - Close out the download-manager and global-downloads milestones with the packaging acceptance pass, including backend restart/recovery, persisted queue/history, download/play/delete actions, and disabled/offline states.
 
 ## October 24 Live Acceptance Session

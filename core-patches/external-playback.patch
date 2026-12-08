@@ -1,39 +1,41 @@
+diff --git a/src/models/ctx/mod.rs b/src/models/ctx/mod.rs
+index 4e6cf00..9e5f871 100644
+--- a/src/models/ctx/mod.rs
++++ b/src/models/ctx/mod.rs
+@@ -0,0 +1 @@
++mod update_external_playback;
+diff --git a/src/models/ctx/update_library.rs b/src/models/ctx/update_library.rs
+index 595029d..9f5c2f2 100644
+--- a/src/models/ctx/update_library.rs
++++ b/src/models/ctx/update_library.rs
+@@ -43,0 +44,8 @@ pub fn update_library<E: Env + 'static>(
++        Msg::Action(Action::Ctx(ActionCtx::ExternalPlaybackProgressChanged {
++            meta_item, video_id, time, duration, observed_at, owner_id,
++        })) if profile.auth.as_ref().map(|auth| auth.user.id.0.as_str()) == owner_id.as_deref() =>
++            super::update_external_playback::update_external_playback::<E>(
++                library, meta_item, video_id, *time, *duration, *observed_at,
++            ).map(|item| Effects::msg(Msg::Internal(Internal::UpdateLibraryItem(item))).unchanged())
++             .unwrap_or_else(|| Effects::none().unchanged()),
++
 diff --git a/src/runtime/msg/action.rs b/src/runtime/msg/action.rs
+index bd01199..af3d9c2 100644
 --- a/src/runtime/msg/action.rs
 +++ b/src/runtime/msg/action.rs
-@@ -22,1 +22,1 @@
--        resource::{MetaItemId, MetaItemPreview, Video},
-+        resource::{MetaItem, MetaItemId, MetaItemPreview, Video},
-@@ -33,1 +33,9 @@
- pub enum ActionCtx {
+@@ -27 +27 @@ use crate::{
+-        resource::{MetaItemId, MetaItemPreview, Stream, Video},
++        resource::{MetaItem, MetaItemId, MetaItemPreview, Stream, Video},
+@@ -38,0 +39,8 @@ pub enum ActionCtx {
 +    ExternalPlaybackProgressChanged {
 +        meta_item: MetaItem,
 +        video_id: String,
 +        time: u64,
 +        duration: u64,
 +        observed_at: chrono::DateTime<chrono::Utc>,
++        owner_id: Option<String>,
 +    },
-+
-diff --git a/src/models/ctx/mod.rs b/src/models/ctx/mod.rs
---- a/src/models/ctx/mod.rs
-+++ b/src/models/ctx/mod.rs
-@@ -1,0 +1,2 @@
-+mod update_external_playback;
-+
-diff --git a/src/models/ctx/update_library.rs b/src/models/ctx/update_library.rs
---- a/src/models/ctx/update_library.rs
-+++ b/src/models/ctx/update_library.rs
-@@ -40,1 +40,8 @@
-     match msg {
-+        Msg::Action(Action::Ctx(ActionCtx::ExternalPlaybackProgressChanged {
-+            meta_item, video_id, time, duration, observed_at,
-+        })) => super::update_external_playback::update_external_playback::<E>(
-+            library, meta_item, video_id, *time, *duration, *observed_at,
-+        ).map(|item| Effects::msg(Msg::Internal(Internal::UpdateLibraryItem(item))).unchanged())
-+         .unwrap_or_else(|| Effects::none().unchanged()),
-+
 diff --git a/src/unit_tests/ctx/mod.rs b/src/unit_tests/ctx/mod.rs
+index 5b75374..2f5945d 100644
 --- a/src/unit_tests/ctx/mod.rs
 +++ b/src/unit_tests/ctx/mod.rs
-@@ -1,0 +1,1 @@
+@@ -0,0 +1 @@
 +mod external_playback;

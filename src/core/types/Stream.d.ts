@@ -1,6 +1,6 @@
 
 type StreamDeepLinks = {
-    player: string | null,
+    player: string,
     externalPlayer: ExternalPlayerLinks,
 };
 
@@ -9,11 +9,11 @@ type Stream = {
     name: string,
     description: string,
     infoHash?: string,
-    fileIdx?: string,
+    fileIdx?: number,
     url?: string,
     externalUrl?: string,
-    deepLinks?: {
-        player: string,
-        externalPlayer: ExternalPlayerLinks,
-    },
+    thumbnail?: string | null,
+    progress?: number | null,
+    lastUsed?: boolean | null,
+    deepLinks?: StreamDeepLinks,
 };

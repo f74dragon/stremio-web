@@ -1,3 +1,5 @@
+// Copyright (C) 2017-2026 Smart code 203358507
+
 type UrlParams = Record<string, string> & {
     path: string,
 };
@@ -11,8 +13,13 @@ type LoadableError = string | {
 };
 
 type Loadable<T> = {
-    type: 'Ready' | 'Loading' | 'Err',
-    content: T | LoadableError,
+    type: 'Loading',
+} | {
+    type: 'Ready',
+    content: T,
+} | {
+    type: 'Err',
+    content: LoadableError,
 };
 
 type ResourceRequestPath = {
@@ -27,11 +34,28 @@ type ResourceRequest = {
     path: ResourceRequestPath,
 };
 
+type OpenPlayerLinks = {
+    ios: string | null,
+    android: string | null,
+    windows: string | null,
+    macos: string | null,
+    linux: string | null,
+    tizen: string | null,
+    webos: string | null,
+    chromeos: string | null,
+    roku: string | null,
+    visionos?: string | null,
+};
+
 type ExternalPlayerLinks = {
-    androidTv: string | null,
     download: string | null,
+    magnet: string | null,
+    streaming: string | null,
+    playlist: string | null,
     fileName: string | null,
-    href: string | null,
+    openPlayer: OpenPlayerLinks | null,
+    web: string | null,
+    androidTv: string | null,
     tizen: string | null,
     webos: string | null,
 };
@@ -49,6 +73,7 @@ type BehaviorHints = {
     defaultVideoId: string | null,
     featuredVideoId: string | null,
     hasScheduledVideos: boolean,
+    isLive?: boolean,
 };
 
 type PosterShape = 'square' | 'landscape' | 'poster' | null;
@@ -57,6 +82,7 @@ type Catalog<T, D = any> = {
     label?: string,
     name?: string,
     type?: string,
+    title: string | null,
     content: T,
     installed?: boolean,
     deepLinks?: D,

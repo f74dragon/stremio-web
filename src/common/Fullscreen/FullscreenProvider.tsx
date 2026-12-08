@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withCoreSuspender } from '../CoreSuspender';
-import onShortcut from '../Shortcuts/onShortcut';
+import { getKeyboardShortcutKey } from '../Shortcuts';
+import useShortcut from '../Shortcuts/useShortcut';
 import useSettings from '../useSettings';
 import FullscreenContext, { type FullscreenContextValue } from './FullscreenContext';
 import { usePlatform } from '../Platform';
@@ -12,7 +13,7 @@ type Props = {
 };
 
 const hasWebkitFullscreen = typeof HTMLVideoElement !== 'undefined' &&
-    typeof HTMLVideoElement.prototype.webkitEnterFullscreen === 'function';
+    typeof (HTMLVideoElement.prototype as HTMLVideoElement & { webkitEnterFullscreen?: () => void }).webkitEnterFullscreen === 'function';
 
 const FullscreenProvider = ({ children }: Props) => {
     const { shell } = usePlatform();
@@ -62,7 +63,7 @@ const FullscreenProvider = ({ children }: Props) => {
         fullscreen ? exitFullscreen() : requestFullscreen();
     }, [fullscreen, exitFullscreen, requestFullscreen]);
 
-    onShortcut('fullscreen', toggleFullscreen, [toggleFullscreen]);
+    useShortcut('fullscreen', toggleFullscreen);
 
     useEffect(() => {
         const videoElement = videoElementRef.current;
@@ -80,11 +81,13 @@ const FullscreenProvider = ({ children }: Props) => {
         };
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.code === 'Escape' && escExitFullscreen) {
+            const keyboardKey = getKeyboardShortcutKey(event);
+
+            if (keyboardKey === 'Escape' && escExitFullscreen) {
                 exitFullscreen();
             }
 
-            if (event.code === 'F11' && shell.active) {
+            if (keyboardKey === 'F11' && shell.active) {
                 toggleFullscreen();
             }
         };

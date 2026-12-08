@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "Stremio/stremio-web",
+  "tag": "v6.2.0",
+  "commit": "a3ce992e32a6317be6e6cfb4269fe4dc108016b6",
+  "core": {
+    "version": "0.69.5-custom.1",
+    "repository": "Stremio/stremio-core",
+    "commit": "feff147bc1be9585ecde5a902065704b8d7414d7",
+    "overlay": "core-patches/external-playback.patch",
+    "privacyOverlay": "core-patches/network-log-privacy.patch"
+  },
+  "verificationDate": "2026-12-08",
+  "status": "automated-candidate; attended-and-installed-acceptance-pending"
+}

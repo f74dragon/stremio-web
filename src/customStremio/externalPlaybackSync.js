@@ -197,7 +197,7 @@ const createExternalPlaybackSync = ({ core, accountId, backend, storage, now = D
                     throw error;
                 }
             }
-            const candidates = getEligibleProgress(downloads?.items, progress?.records, ledger, now());
+            const candidates = getEligibleProgress(downloads?.items, progress?.records?.filter((record) => record.syncOwnerId === accountId), ledger, now());
             let waitingForMetadata = false;
             for (const candidate of candidates) {
                 const meta = await resolveMetadata(candidate.download, ctx);
@@ -224,7 +224,8 @@ const createExternalPlaybackSync = ({ core, accountId, backend, storage, now = D
                         video_id: videoId,
                         time: observation.positionMs,
                         duration: observation.durationMs,
-                        observed_at: new Date(observedAt).toISOString()
+                        observed_at: new Date(observedAt).toISOString(),
+                        owner_id: accountId
                     }
                 } });
                 if (stopped) {
